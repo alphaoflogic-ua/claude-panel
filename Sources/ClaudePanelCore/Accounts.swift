@@ -15,6 +15,11 @@ public struct AccountDetails: Sendable {
     public let organizationName: String?
 }
 
+public struct FolderMapping: Sendable, Equatable {
+    public let path: String
+    public let number: Int
+}
+
 public enum AccountsError: Error, Equatable {
     case listFailed
 }
@@ -22,13 +27,16 @@ public enum AccountsError: Error, Equatable {
 public protocol AccountSource: Sendable {
     func refs() async throws -> [AccountRef]
     func details() async throws -> [AccountDetails]
+    func mappings() async throws -> [FolderMapping]
 }
 
 public struct CswapAccounts: AccountSource {
+    private let home: URL
     private let executable: String
     private let runner: any CommandRunning
 
     public init(home: URL, runner: any CommandRunning = SystemCommandRunner()) {
+        self.home = home
         executable = home.appending(path: ".local/bin/cswap").path
         self.runner = runner
     }
@@ -50,6 +58,17 @@ public struct CswapAccounts: AccountSource {
                 ref: AccountRef(number: account.number, active: account.active ?? false, identity: identity),
                 email: account.email, organizationName: account.organizationName
             )
+        }
+    }
+
+    // `cswap map` has no JSON. Everything after the slot number is an email and is dropped.
+    public func mappings() async throws -> [FolderMapping] {
+        let result = try await runner.run(executable, ["map"])
+        guard result.status == 0 else { throw AccountsError.listFailed }
+        return result.out.split(separator: "\n").compactMap { line in
+            guard let match = line.wholeMatch(of: /\s+(.+) → (\d+): .*/), let number = Int(match.2) else { return nil }
+            let path = match.1.hasPrefix("~/") ? home.path + match.1.dropFirst() : String(match.1)
+            return FolderMapping(path: path, number: number)
         }
     }
 
@@ -79,4 +98,13 @@ public func accountName(profile: ProfileRef, refs: [AccountRef], config: PanelCo
     }
     let name = ref.flatMap { config.accountNames[$0.identity] }?.trimmingCharacters(in: .whitespaces) ?? ""
     return name.isEmpty ? fallback : name
+}
+
+/// The account cswap would pick: the deepest mapped folder that contains `path`, else the active account.
+public func folderAccount(path: String, mappings: [FolderMapping], refs: [AccountRef], config: PanelConfig) -> String {
+    let real = URL(filePath: path).resolvingSymlinksInPath().path
+    let mapped = mappings
+        .filter { real == $0.path || real.hasPrefix($0.path + "/") }
+        .max { $0.path.count < $1.path.count }
+    return accountName(profile: mapped.map { .slot($0.number) } ?? .defaultProfile, refs: refs, config: config)
 }

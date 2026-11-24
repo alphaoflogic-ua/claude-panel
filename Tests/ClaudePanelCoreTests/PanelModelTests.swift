@@ -6,6 +6,7 @@ import Testing
 final class FakeAccounts: AccountSource, Sendable {
     let fails = OSAllocatedUnfairLock(initialState: false)
     func refs() async throws -> [AccountRef] { try await details().map(\.ref) }
+    func mappings() async throws -> [FolderMapping] { [FolderMapping(path: "/tmp/acme", number: 2)] }
     func details() async throws -> [AccountDetails] {
         if fails.withLock({ $0 }) { throw AccountsError.listFailed }
         return [AccountDetails(ref: AccountRef(number: 1, active: true, identity: "aaa"), email: "user@example.com", organizationName: nil)]
@@ -77,6 +78,13 @@ final class FakeAccounts: AccountSource, Sendable {
         model.open(bookmark)
         try await Task.sleep(for: .milliseconds(200))
         #expect(screen.now.opened == [home.url.path])
+    }
+
+    @Test func bookmarkShowsTheAccountOfItsFolder() async {
+        let model = model()
+        await model.refreshAccounts()
+        #expect(model.accountName(for: Bookmark(id: UUID(), name: "Acme", path: "/tmp/acme")) == "Account 2")
+        #expect(model.accountName(for: Bookmark(id: UUID(), name: "Other", path: "/tmp/other")) == "Account 1")
     }
 
     @Test func missingFolderIsReported() {

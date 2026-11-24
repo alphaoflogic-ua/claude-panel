@@ -61,7 +61,11 @@ struct PanelView: View {
             header("New session")
             ForEach(model.config.bookmarks) { bookmark in
                 Button { model.open(bookmark) } label: {
-                    Label(bookmark.name, systemImage: "folder").frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        Label(bookmark.name, systemImage: "folder").lineLimit(1)
+                        Spacer()
+                        Text(model.accountName(for: bookmark)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
                 .contextMenu {
                     Button("Rename…") {

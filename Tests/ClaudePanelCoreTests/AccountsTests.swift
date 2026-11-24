@@ -61,4 +61,24 @@ actor FakeRunner: CommandRunning {
         #expect(accountName(profile: .defaultProfile, refs: [], config: config) == "Account")
         #expect(accountName(profile: .slot(3), refs: [], config: config) == "Account 3")
     }
+
+    @Test func parsesMappingsWithoutEmails() async throws {
+        let out = "Directory mappings:\n  /Users/x/work → 3: user@example.com\n  ~/my → app → 2: other@example.com (alias)\n\nnoise\n"
+        let runner = FakeRunner(CommandResult(status: 0, out: out, err: ""))
+        let mappings = try await CswapAccounts(home: URL(filePath: "/Users/x"), runner: runner).mappings()
+        #expect(mappings == [FolderMapping(path: "/Users/x/work", number: 3), FolderMapping(path: "/Users/x/my → app", number: 2)])
+        #expect(await runner.calls.first?.args == ["map"])
+    }
+
+    @Test func deepestMappedParentWins() {
+        let refs = [ref(1, active: true, identity: "aaa"), ref(2, identity: "bbb"), ref(3, identity: "ccc")]
+        var config = PanelConfig()
+        config.accountNames = ["aaa": "Main", "bbb": "Deep", "ccc": "Work"]
+        let mappings = [FolderMapping(path: "/w", number: 3), FolderMapping(path: "/w/deep", number: 2)]
+        let name = { folderAccount(path: $0, mappings: mappings, refs: refs, config: config) }
+        #expect(name("/w") == "Work")
+        #expect(name("/w/a") == "Work")
+        #expect(name("/w/deep/b") == "Deep")
+        #expect(name("/work") == "Main")
+    }
 }

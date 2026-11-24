@@ -23,7 +23,8 @@ public final class PanelModel {
     @ObservationIgnored private let transcripts: TranscriptReader
     @ObservationIgnored private let ghostty: any GhosttyControlling
     @ObservationIgnored private let locator: TabLocator
-    @ObservationIgnored private var refs: [AccountRef] = []
+    private var refs: [AccountRef] = []
+    private var mappings: [FolderMapping] = []
     @ObservationIgnored private var snapshot: [(session: Session, info: TranscriptInfo)] = []
     @ObservationIgnored private var opening: Set<UUID> = []
     @ObservationIgnored private var lastRefresh = Date.distantPast
@@ -75,6 +76,7 @@ public final class PanelModel {
         lastRefresh = Date()
         do {
             refs = try await accounts.refs()
+            mappings = try await accounts.mappings()
             accountsError = nil
             rebuild()
             return true
@@ -113,6 +115,10 @@ public final class PanelModel {
             try? await Task.sleep(for: .seconds(1))
             opening.remove(bookmark.id)
         }
+    }
+
+    public func accountName(for bookmark: Bookmark) -> String {
+        folderAccount(path: bookmark.path, mappings: mappings, refs: refs, config: config)
     }
 
     public func addBookmark(_ folder: URL) {
