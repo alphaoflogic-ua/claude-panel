@@ -60,7 +60,7 @@ public struct SessionStore: Sendable {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
         formatter.dateFormat = "EEE MMM d HH:mm:ss yyyy"
-        return formatter.date(from: text.split(separator: " ").joined(separator: " "))
+        return formatter.date(from: text)
     }
 
     private struct Record: Decodable {
