@@ -101,10 +101,14 @@ public func accountName(profile: ProfileRef, refs: [AccountRef], config: PanelCo
 }
 
 /// The account cswap would pick: the deepest mapped folder that contains `path`, else the active account.
-public func folderAccount(path: String, mappings: [FolderMapping], refs: [AccountRef], config: PanelConfig) -> String {
+public func folderProfile(path: String, mappings: [FolderMapping]) -> ProfileRef {
     let real = URL(filePath: path).resolvingSymlinksInPath().path
     let mapped = mappings
         .filter { real == $0.path || real.hasPrefix($0.path + "/") }
         .max { $0.path.count < $1.path.count }
-    return accountName(profile: mapped.map { .slot($0.number) } ?? .defaultProfile, refs: refs, config: config)
+    return mapped.map { .slot($0.number) } ?? .defaultProfile
+}
+
+public func folderAccount(path: String, mappings: [FolderMapping], refs: [AccountRef], config: PanelConfig) -> String {
+    accountName(profile: folderProfile(path: path, mappings: mappings), refs: refs, config: config)
 }

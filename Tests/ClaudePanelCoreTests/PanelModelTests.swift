@@ -87,6 +87,21 @@ final class FakeAccounts: AccountSource, Sendable {
         #expect(model.accountName(for: Bookmark(id: UUID(), name: "Other", path: "/tmp/other")) == "Account 1")
     }
 
+    @Test func folderClickShowsRunningSessionInsteadOfOpening() async throws {
+        let model = model()
+        let path = home.url.path
+        try home.write("""
+        {"pid":10,"sessionId":"s1","cwd":"\(path)","kind":"interactive","status":"idle","procStart":"Tue Nov 24 16:08:05 2026"}
+        """, to: ".claude/sessions/10.json")
+        model.addBookmark(home.url)
+        await model.poll()
+        let folder = try #require(model.groups.first?.folders.first)
+        model.select(folder)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(screen.now.opened.isEmpty)
+        #expect(screen.now.activated == 1)
+    }
+
     @Test func missingFolderIsReported() {
         let model = model()
         model.open(Bookmark(id: UUID(), name: "Gone", path: home.url.path + "/gone"))

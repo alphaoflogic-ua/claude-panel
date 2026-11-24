@@ -5,6 +5,7 @@ import Observation
 public final class PanelModel {
     public private(set) var waiting: [Card] = []
     public private(set) var working: [Card] = []
+    public private(set) var groups: [FolderGroup] = []
     public var error: String? {
         (configError ?? actionError ?? accountsError).map { errorText($0, showMode: config.showMode) }
     }
@@ -99,6 +100,10 @@ public final class PanelModel {
         }
     }
 
+    public func select(_ folder: FolderItem) {
+        if let running = folder.sessions.first { reveal(running) } else { open(folder.bookmark) }
+    }
+
     public func reveal(_ card: Card) {
         Task { await run { [locator] in _ = try await locator.reveal(card.session, title: card.title) } }
     }
@@ -160,6 +165,8 @@ public final class PanelModel {
         let nextWorking = cards.filter { section(for: $0.session.status) == .working }
         if nextWaiting != waiting { waiting = nextWaiting }
         if nextWorking != working { working = nextWorking }
+        let nextGroups = folderGroups(cards: cards, mappings: mappings, refs: refs, config: config)
+        if nextGroups != groups { groups = nextGroups }
     }
 
     public func setShowMode(_ on: Bool) {

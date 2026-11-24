@@ -57,28 +57,41 @@ struct PanelView: View {
     }
 
     private var bookmarks: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            header("New session")
-            ForEach(model.config.bookmarks) { bookmark in
-                Button { model.open(bookmark) } label: {
-                    HStack {
-                        Label(bookmark.name, systemImage: "folder").lineLimit(1)
-                        Spacer()
-                        Text(model.accountName(for: bookmark)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                .contextMenu {
-                    Button("Rename…") {
-                        newName = bookmark.name
-                        renaming = bookmark
-                    }
-                    Button("Remove", role: .destructive) {
-                        model.update { $0.bookmarks.removeAll { $0.id == bookmark.id } }
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(model.groups) { group in
+                VStack(alignment: .leading, spacing: 4) {
+                    header(group.account)
+                    ForEach(group.folders) { folder in row(folder) }
                 }
             }
             Button("Folder", systemImage: "plus") { pickingFolder = true }
                 .disabled(!model.canSave)
+        }
+    }
+
+    private func row(_ folder: FolderItem) -> some View {
+        Button { model.select(folder) } label: {
+            HStack {
+                Label(folder.bookmark.name, systemImage: "folder").lineLimit(1)
+                Spacer()
+                if let running = folder.sessions.first {
+                    Text(running.status).font(.caption)
+                        .foregroundStyle(running.session.status == .waiting ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, 3)
+        .contextMenu {
+            Button("New session") { model.open(folder.bookmark) }
+            Button("Rename…") {
+                newName = folder.bookmark.name
+                renaming = folder.bookmark
+            }
+            Button("Remove", role: .destructive) {
+                model.update { $0.bookmarks.removeAll { $0.id == folder.id } }
+            }
         }
     }
 
