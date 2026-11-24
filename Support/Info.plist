@@ -10,6 +10,8 @@
   <key>CFBundleShortVersionString</key><string>0.1</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Voice input for Claude Code running in this window.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Voice input for Claude Code running in this window.</string>
   <key>NSAppleEventsUsageDescription</key><string>Opens and focuses Claude Code tabs in Ghostty.</string>
 </dict>
 </plist>
