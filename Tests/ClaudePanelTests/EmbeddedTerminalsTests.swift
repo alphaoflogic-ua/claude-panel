@@ -46,4 +46,26 @@ import Testing
         try await wait { terminals.tabs.isEmpty }
         #expect(terminals.tabs.isEmpty && terminals.selected == nil)
     }
+
+    @Test func plainShellTabsAndSwitching() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let terminals = EmbeddedTerminals(command: "true")
+        terminals.open(path: folder.path)
+        terminals.openShell()
+        #expect(terminals.tabs.map(\.path) == [folder.path, folder.path])
+        #expect(terminals.selected == terminals.tabs[1].id)
+        terminals.select(index: 0)
+        #expect(terminals.selected == terminals.tabs[0].id)
+        terminals.select(index: 7)
+        #expect(terminals.selected == terminals.tabs[0].id)
+        let first = terminals.tabs[0].id
+        try await Task.sleep(for: .seconds(1))
+        terminals.close(first)
+        try await wait { terminals.tabs.count == 1 }
+        #expect(terminals.tabs.count == 1 && terminals.selected == terminals.tabs[0].id)
+        terminals.closeAll()
+        try await wait { terminals.tabs.isEmpty }
+        #expect(terminals.tabs.isEmpty)
+    }
 }

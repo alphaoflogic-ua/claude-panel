@@ -33,10 +33,25 @@ struct ClaudePanelApp: App {
         Window("Claude", id: "panel") {
             HSplitView {
                 PanelView(model: model)
-                TerminalArea(terminals: terminals).frame(minWidth: 400).layoutPriority(1)
+                TerminalArea(terminals: terminals, hideTitles: model.config.showMode).frame(minWidth: 400).layoutPriority(1)
             }
         }
         .defaultSize(width: 1400, height: 900)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Shell Tab") { terminals.openShell() }.keyboardShortcut("t")
+            }
+            CommandGroup(replacing: .saveItem) {
+                Button("Close Tab") { terminals.selected.map(terminals.close) }
+                    .keyboardShortcut("w").disabled(terminals.selected == nil)
+            }
+            CommandMenu("Tabs") {
+                ForEach(1..<10) { number in
+                    Button("Tab \(number)") { terminals.select(index: number - 1) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(number)")))
+                }
+            }
+        }
         .windowLevel(model.config.alwaysOnTop ? .floating : .normal)
 
         Settings {

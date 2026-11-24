@@ -27,6 +27,7 @@ public final class PanelModel {
     @ObservationIgnored private let locator: TabLocator
     private var refs: [AccountRef] = []
     private var mappings: [FolderMapping] = []
+    private var projects: [Bookmark] = []
     @ObservationIgnored private var snapshot: [(session: Session, info: TranscriptInfo)] = []
     @ObservationIgnored private var opening: Set<UUID> = []
     @ObservationIgnored private var lastRefresh = Date.distantPast
@@ -80,6 +81,8 @@ public final class PanelModel {
         do {
             refs = try await accounts.refs()
             mappings = try await accounts.mappings()
+            let roots = mappings.map { URL(filePath: $0.path) } + [home.appending(path: "projects")]
+            projects = await Task.detached { discoverProjects(roots: roots) }.value
             accountsError = nil
             rebuild()
             return true
@@ -135,8 +138,30 @@ public final class PanelModel {
     public func addBookmark(_ folder: URL) {
         let path = folder.path(percentEncoded: false)
         let clean = path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
-        guard !config.bookmarks.contains(where: { $0.path == clean }) else { return }
-        update { $0.bookmarks.append(Bookmark(id: UUID(), name: folder.lastPathComponent, path: clean)) }
+        let bookmark = config.bookmarks.first { $0.path == clean }
+            ?? Bookmark(id: UUID(), name: folder.lastPathComponent, path: clean)
+        update { config in
+            config.hiddenProjects.removeAll { $0 == clean }
+            if !config.bookmarks.contains(where: { $0.path == clean }) { config.bookmarks.append(bookmark) }
+        }
+        open(bookmark)
+    }
+
+    public func rename(_ bookmark: Bookmark, to name: String) {
+        update { config in
+            if let index = config.bookmarks.firstIndex(where: { $0.path == bookmark.path }) {
+                config.bookmarks[index].name = name
+            } else {
+                config.bookmarks.append(Bookmark(id: bookmark.id, name: name, path: bookmark.path))
+            }
+        }
+    }
+
+    public func remove(_ bookmark: Bookmark) {
+        update { config in
+            config.bookmarks.removeAll { $0.path == bookmark.path }
+            config.hiddenProjects.append(bookmark.path)
+        }
     }
 
     private func run(_ action: @Sendable () async throws -> Void) async {
@@ -171,7 +196,10 @@ public final class PanelModel {
         let nextWorking = cards.filter { section(for: $0.session.status) == .working }
         if nextWaiting != waiting { waiting = nextWaiting }
         if nextWorking != working { working = nextWorking }
-        let nextGroups = folderGroups(cards: cards, mappings: mappings, refs: refs, config: config)
+        var listed = config
+        // Project names found on disk can reveal a workplace: show mode lists only the owner's own bookmarks.
+        listed.bookmarks = mergedBookmarks(config: config, projects: config.showMode ? [] : projects)
+        let nextGroups = folderGroups(cards: cards, mappings: mappings, refs: refs, config: listed)
         if nextGroups != groups { groups = nextGroups }
     }
 

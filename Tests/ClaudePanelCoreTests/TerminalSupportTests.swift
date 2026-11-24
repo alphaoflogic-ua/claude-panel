@@ -22,9 +22,12 @@ import Testing
         font-size = 14
         theme = Monokai Classic
         background = #232529
+        background-opacity = 0.9
+        copy-on-select = clipboard
         """, to: "config")
         try home.write("palette = 0=#272822\npalette = 15=#fdfff1\nbackground = #000000\nforeground = #fdfff1\n", to: "themes/Monokai Classic")
         let look = GhosttyLook.load(config: home.url.appending(path: "config"), themes: home.url.appending(path: "themes"))
+        #expect(look.opacity == 0.9 && look.copyOnSelect)
         #expect(look.fontFamily == "JetBrains Mono" && look.fontSize == 14)
         #expect(look.background == RGB(red: 0x23, green: 0x25, blue: 0x29))
         #expect(look.foreground == RGB(red: 0xFD, green: 0xFF, blue: 0xF1))
@@ -33,7 +36,7 @@ import Testing
 
     @Test func badLookIsIgnored() throws {
         let home = try TempHome()
-        try home.write("font-size = big\nbackground = nope\ntheme = ../../etc/passwd\npalette = 99=#000000\n", to: "config")
+        try home.write("font-size = big\nbackground-opacity = 7\ncopy-on-select = false\nbackground = nope\ntheme = ../../etc/passwd\npalette = 99=#000000\n", to: "config")
         #expect(GhosttyLook.load(config: home.url.appending(path: "config"), themes: home.url) == GhosttyLook())
         #expect(GhosttyLook.load(config: home.url.appending(path: "none"), themes: home.url) == GhosttyLook())
     }

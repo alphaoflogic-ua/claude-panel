@@ -114,7 +114,7 @@ final class FakeAccounts: AccountSource, Sendable {
         try home.write("""
         {"pid":10,"sessionId":"s1","cwd":"\(path)","kind":"interactive","status":"idle","procStart":"Tue Nov 24 16:08:05 2026"}
         """, to: ".claude/sessions/10.json")
-        model.addBookmark(home.url)
+        model.update { $0.bookmarks = [Bookmark(id: UUID(), name: "Home", path: path)] }
         await model.poll()
         let folder = try #require(model.groups.first?.folders.first)
         model.select(folder)
@@ -135,11 +135,32 @@ final class FakeAccounts: AccountSource, Sendable {
     @Test func folderWithAnOpenTerminalIsShownBeforeClaudeRegisters() async throws {
         host.folders = [home.url.path]
         let model = model()
-        model.addBookmark(home.url)
+        model.update { $0.bookmarks = [Bookmark(id: UUID(), name: "Home", path: home.url.path)] }
         await model.poll()
         model.select(try #require(model.groups.first?.folders.first))
         #expect(host.shownFolders == [home.url.path])
         #expect(host.opened.isEmpty)
+    }
+
+    @Test func projectsAppearWithoutAddingThem() async throws {
+        try FileManager.default.createDirectory(at: home.url.appending(path: "projects/site/.git"), withIntermediateDirectories: true)
+        let model = model()
+        await model.refreshAccounts()
+        let item = try #require(model.groups.first?.folders.first)
+        #expect(item.bookmark.name == "site")
+        model.select(item)
+        #expect(host.opened == [item.bookmark.path])
+
+        model.rename(item.bookmark, to: "Shop")
+        #expect(model.groups.first?.folders.map(\.bookmark.name) == ["Shop"])
+        model.remove(item.bookmark)
+        #expect(model.groups.isEmpty)
+    }
+
+    @Test func addedFolderOpensAtOnce() {
+        let model = model()
+        model.addBookmark(home.url)
+        #expect(host.opened == [home.url.path])
     }
 
     @Test func missingFolderIsReported() {

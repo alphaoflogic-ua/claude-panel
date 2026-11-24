@@ -14,6 +14,7 @@ public struct Bookmark: Codable, Sendable, Identifiable, Equatable {
 
 public struct PanelConfig: Codable, Sendable, Equatable {
     public var bookmarks: [Bookmark] = []
+    public var hiddenProjects: [String] = []
     public var accountNames: [String: String] = [:]
     public var alwaysOnTop = false
     public var showMode = false
@@ -23,6 +24,7 @@ public struct PanelConfig: Codable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         bookmarks = try values.decodeIfPresent([Bookmark].self, forKey: .bookmarks) ?? []
+        hiddenProjects = try values.decodeIfPresent([String].self, forKey: .hiddenProjects) ?? []
         accountNames = try values.decodeIfPresent([String: String].self, forKey: .accountNames) ?? [:]
         alwaysOnTop = try values.decodeIfPresent(Bool.self, forKey: .alwaysOnTop) ?? false
         showMode = try values.decodeIfPresent(Bool.self, forKey: .showMode) ?? false

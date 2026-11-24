@@ -43,6 +43,8 @@ public struct GhosttyLook: Sendable, Equatable {
     public var background: RGB?
     public var foreground: RGB?
     public var palette: [Int: RGB] = [:]
+    public var opacity: Double = 1
+    public var copyOnSelect = false
 
     public init() {}
 
@@ -63,6 +65,8 @@ public struct GhosttyLook: Sendable, Equatable {
             case "font-size": fontSize = Double(value) ?? fontSize
             case "background": background = RGB(value) ?? background
             case "foreground": foreground = RGB(value) ?? foreground
+            case "background-opacity": opacity = Double(value).flatMap { (0...1).contains($0) ? $0 : nil } ?? opacity
+            case "copy-on-select": copyOnSelect = value != "false"
             case "palette":
                 let parts = value.split(separator: "=", maxSplits: 1).map(String.init)
                 if parts.count == 2, let index = Int(parts[0]), (0..<16).contains(index), let color = RGB(parts[1]) {

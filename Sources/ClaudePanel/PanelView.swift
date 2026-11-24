@@ -90,7 +90,7 @@ struct PanelView: View {
                 renaming = folder.bookmark
             }
             Button("Remove", role: .destructive) {
-                model.update { $0.bookmarks.removeAll { $0.id == folder.id } }
+                model.remove(folder.bookmark)
             }
         }
     }
@@ -101,11 +101,7 @@ struct PanelView: View {
 
     private func saveName() {
         let name = newName.trimmingCharacters(in: .whitespaces)
-        guard let id = renaming?.id, !name.isEmpty else { return }
-        model.update { config in
-            guard let index = config.bookmarks.firstIndex(where: { $0.id == id }) else { return }
-            config.bookmarks[index].name = name
-        }
+        if let bookmark = renaming, !name.isEmpty { model.rename(bookmark, to: name) }
     }
 }
 
