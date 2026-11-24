@@ -35,6 +35,11 @@ public func statusLabel(_ status: SessionStatus) -> String {
     }
 }
 
+public enum PanelError: Error, Equatable {
+    case settingsDamaged
+    case folderMissing(String)
+}
+
 public func errorText(_ error: any Error, showMode: Bool) -> String {
     switch error {
     case GhosttyError.notRunning: "Ghostty is not running"
@@ -42,6 +47,8 @@ public func errorText(_ error: any Error, showMode: Bool) -> String {
         "Allow Claude Panel to control Ghostty in System Settings > Privacy & Security > Automation"
     case GhosttyError.failed(let text): showMode ? "Ghostty reported an error" : "Ghostty: \(text)"
     case AccountsError.listFailed: "Could not read accounts from cswap"
+    case PanelError.settingsDamaged: "Settings file is damaged; changes will not be saved"
+    case PanelError.folderMissing(let name): "Folder \"\(name)\" no longer exists"
     default: showMode ? "Something went wrong" : error.localizedDescription
     }
 }

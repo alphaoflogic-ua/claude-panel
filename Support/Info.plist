@@ -5,6 +5,7 @@
   <key>CFBundleIdentifier</key><string>local.claude-panel</string>
   <key>CFBundleName</key><string>Claude Panel</string>
   <key>CFBundleExecutable</key><string>ClaudePanel</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>

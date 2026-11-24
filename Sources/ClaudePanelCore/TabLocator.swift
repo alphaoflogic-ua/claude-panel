@@ -34,6 +34,7 @@ public actor TabLocator {
     private let writer: any TitleWriting
     private let pause: Duration
     private var known: [String: String] = [:]
+    private var searches: [String: Task<Bool, any Error>] = [:]
 
     public init(
         ghostty: any GhosttyControlling, processes: any ProcessReading, writer: any TitleWriting,
@@ -47,6 +48,15 @@ public actor TabLocator {
 
     /// Returns false when only Ghostty itself could be brought forward.
     public func reveal(_ session: Session, title: String?) async throws -> Bool {
+        // A second click joins the search: two markers on one tty would hide each other.
+        if let running = searches[session.sessionId] { return try await running.value }
+        let search = Task { try await find(session, title: title) }
+        searches[session.sessionId] = search
+        defer { searches[session.sessionId] = nil }
+        return try await search.value
+    }
+
+    private func find(_ session: Session, title: String?) async throws -> Bool {
         let before = try await ghostty.terminals()
 
         if let id = known[session.sessionId], before.contains(where: { $0.id == id }) {

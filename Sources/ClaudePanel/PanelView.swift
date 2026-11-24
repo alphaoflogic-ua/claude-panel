@@ -1,3 +1,4 @@
+import AppKit
 import ClaudePanelCore
 import SwiftUI
 
@@ -37,6 +38,9 @@ struct PanelView: View {
             Button("Save") { saveName() }
         }
         .onAppear { model.start() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.refreshAccountsIfStale() }
+        }
     }
 
     private func sessions(_ title: String, _ cards: [Card], empty: String) -> some View {

@@ -14,6 +14,7 @@ final class FakeScreen: GhosttyControlling, TitleWriting, Sendable {
         var writes: [String] = []
         var focusFails = false
         var ignoresWrites = false
+        var opened: [String] = []
     }
     let state: OSAllocatedUnfairLock<State>
 
@@ -30,7 +31,7 @@ final class FakeScreen: GhosttyControlling, TitleWriting, Sendable {
         }
     }
     func activate() async throws { state.withLock { $0.activated += 1 } }
-    func openClaude(in path: String) async throws {}
+    func openClaude(in path: String) async throws { state.withLock { $0.opened.append(path) } }
 
     func write(title: String, tty: String) throws {
         state.withLock { state in
@@ -109,6 +110,17 @@ final class FakeScreen: GhosttyControlling, TitleWriting, Sendable {
         }
         #expect(try await target.reveal(session, title: nil))
         #expect(screen.now.focused.last == "t9")
+    }
+
+    @Test func concurrentRevealsShareOneSearch() async throws {
+        let screen = screen(["~/a", "~/b"])
+        let target = locator(screen)
+        async let first = target.reveal(session, title: nil)
+        async let second = target.reveal(session, title: nil)
+        let results = try await [first, second]
+        #expect(results == [true, true])
+        #expect(screen.now.writes.filter { $0.hasPrefix("claude-panel-") }.count == 1)
+        #expect(screen.now.terminals[1].title == "~/b")
     }
 
     @Test func noTtyActivatesOnly() async throws {

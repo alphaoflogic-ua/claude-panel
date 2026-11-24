@@ -12,10 +12,12 @@ struct SettingsView: View {
                 Text(failure).foregroundStyle(.red)
             }
             ForEach(details, id: \.ref.identity) { account in
-                VStack(alignment: .leading) {
-                    TextField("Account \(account.ref.number)", text: name(for: account.ref.identity))
+                VStack(alignment: .leading, spacing: 6) {
                     Text([account.email, account.organizationName].compactMap(\.self).joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
+                    TextField("Name", text: name(for: account.ref.identity), prompt: Text("Account \(account.ref.number)"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
                 }
             }
         }
