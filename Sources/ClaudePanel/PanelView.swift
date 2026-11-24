@@ -1,0 +1,117 @@
+import ClaudePanelCore
+import SwiftUI
+
+struct PanelView: View {
+    let model: PanelModel
+    @State private var pickingFolder = false
+    @State private var renaming: Bookmark?
+    @State private var newName = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let error = model.error {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                sessions("Waiting for you", model.waiting, empty: "Nothing is waiting")
+                sessions("Working", model.working, empty: "Nothing is running")
+                bookmarks
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minWidth: 260, maxWidth: 360, minHeight: 300)
+        .toolbar {
+            Toggle("Always on top", systemImage: "pin", isOn: model.binding(\.alwaysOnTop))
+            Toggle("Show mode", systemImage: "eye.slash", isOn: Binding(
+                get: { model.config.showMode }, set: { model.setShowMode($0) }
+            ))
+            SettingsLink { Label("Accounts", systemImage: "person.crop.circle") }
+        }
+        .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
+            if case .success(let folder) = result { model.addBookmark(folder) }
+        }
+        .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { saveName() }
+        }
+        .onAppear { model.start() }
+    }
+
+    private func sessions(_ title: String, _ cards: [Card], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header(title)
+            if cards.isEmpty {
+                Text(empty).font(.caption).foregroundStyle(.tertiary)
+            }
+            ForEach(cards) { card in
+                Button { model.reveal(card) } label: { CardView(card: card) }
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var bookmarks: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            header("New session")
+            ForEach(model.config.bookmarks) { bookmark in
+                Button { model.open(bookmark) } label: {
+                    Label(bookmark.name, systemImage: "folder").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contextMenu {
+                    Button("Rename…") {
+                        newName = bookmark.name
+                        renaming = bookmark
+                    }
+                    Button("Remove", role: .destructive) {
+                        model.update { $0.bookmarks.removeAll { $0.id == bookmark.id } }
+                    }
+                }
+            }
+            Button("Folder", systemImage: "plus") { pickingFolder = true }
+                .disabled(!model.canSave)
+        }
+    }
+
+    private func header(_ text: String) -> some View {
+        Text(text).font(.headline).foregroundStyle(.secondary)
+    }
+
+    private func saveName() {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard let id = renaming?.id, !name.isEmpty else { return }
+        model.update { config in
+            guard let index = config.bookmarks.firstIndex(where: { $0.id == id }) else { return }
+            config.bookmarks[index].name = name
+        }
+    }
+}
+
+private struct CardView: View {
+    let card: Card
+
+    private var needsAnswer: Bool { card.session.status == .waiting }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(card.name).fontWeight(.medium).lineLimit(1)
+            Text("\(card.folder) · \(card.account)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(card.status).font(.caption).foregroundStyle(needsAnswer ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+            if let phrase = card.phrase {
+                Text(phrase).font(.caption).lineLimit(2)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(needsAnswer ? AnyShapeStyle(.orange.opacity(0.18)) : AnyShapeStyle(.quaternary.opacity(0.5)),
+                    in: .rect(cornerRadius: 8))
+        .contentShape(.rect)
+    }
+}
+
+extension PanelModel {
+    func binding(_ key: WritableKeyPath<PanelConfig, Bool> & Sendable) -> Binding<Bool> {
+        Binding(get: { self.config[keyPath: key] }, set: { value in self.update { $0[keyPath: key] = value } })
+    }
+}

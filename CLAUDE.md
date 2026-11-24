@@ -3,7 +3,7 @@
 Small native macOS panel that lists running Claude Code sessions and opens new ones in Ghostty. Personal tool, macOS only.
 
 - Design (approved 2026-11-24): `docs/superpowers/specs/2026-11-24-claude-panel-design.md`. Read it first.
-- State: no code yet. The three risks are checked (see the design). Plan: `docs/superpowers/plans/2026-11-24-claude-panel.md`.
+- State: first version built, live checks with the owner pending (plan, Task 6, Step 7). Plan: `docs/superpowers/plans/2026-11-24-claude-panel.md`. Build the app: `scripts/bundle.sh`. Tests: `swift test`.
 - Toolchain: Xcode 27.2, Swift 6.4.2, macOS 27.2, arm64. Ghostty 1.3.1, Claude Code 2.1.323, cswap 1.2.0.
 
 ## Documentation
