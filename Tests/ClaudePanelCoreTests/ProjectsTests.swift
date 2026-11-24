@@ -40,12 +40,11 @@ import Testing
         #expect(discoverProjects(roots: [root]).map(\.id) == projects.map(\.id))
     }
 
-    @Test func savedBookmarksWinAndHiddenAreLeftOut() throws {
+    @Test func savedBookmarkReplacesTheFoundProject() throws {
         try folder("work/a/.git")
         try folder("work/b/.git")
         var config = PanelConfig()
         config.bookmarks = [Bookmark(id: UUID(), name: "Mine", path: root.path + "/a")]
-        config.hiddenProjects = [root.path + "/b"]
-        #expect(mergedBookmarks(config: config, projects: discoverProjects(roots: [root])).map(\.name) == ["Mine"])
+        #expect(mergedBookmarks(config: config, projects: discoverProjects(roots: [root])).map(\.name) == ["Mine", "b"])
     }
 }

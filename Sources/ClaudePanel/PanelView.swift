@@ -7,6 +7,7 @@ struct PanelView: View {
     @State private var pickingFolder = false
     @State private var renaming: Bookmark?
     @State private var newName = ""
+    @State private var expanded: Set<String> = []
 
     var body: some View {
         ScrollView {
@@ -60,8 +61,10 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(model.groups) { group in
                 VStack(alignment: .leading, spacing: 4) {
-                    header(group.account)
-                    ForEach(group.folders) { folder in row(folder) }
+                    groupHeader(group)
+                    if expanded.contains(group.id) {
+                        ForEach(group.folders) { folder in row(folder).padding(.leading, 14) }
+                    }
                 }
             }
             Button("Folder", systemImage: "plus") { pickingFolder = true }
@@ -89,10 +92,26 @@ struct PanelView: View {
                 newName = folder.bookmark.name
                 renaming = folder.bookmark
             }
-            Button("Remove", role: .destructive) {
-                model.remove(folder.bookmark)
+            if !model.isIndexed(folder.bookmark) {
+                Button("Remove", role: .destructive) { model.remove(folder.bookmark) }
             }
         }
+    }
+
+    private func groupHeader(_ group: FolderGroup) -> some View {
+        let isOpen = expanded.contains(group.id)
+        return Button {
+            if isOpen { expanded.remove(group.id) } else { expanded.insert(group.id) }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right").font(.caption).rotationEffect(.degrees(isOpen ? 90 : 0))
+                header(group.account)
+                Spacer()
+                Text("\(group.folders.count)").font(.caption).foregroundStyle(.tertiary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private func header(_ text: String) -> some View {

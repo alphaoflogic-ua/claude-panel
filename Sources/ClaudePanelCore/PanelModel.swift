@@ -141,7 +141,6 @@ public final class PanelModel {
         let bookmark = config.bookmarks.first { $0.path == clean }
             ?? Bookmark(id: UUID(), name: folder.lastPathComponent, path: clean)
         update { config in
-            config.hiddenProjects.removeAll { $0 == clean }
             if !config.bookmarks.contains(where: { $0.path == clean }) { config.bookmarks.append(bookmark) }
         }
         open(bookmark)
@@ -157,11 +156,14 @@ public final class PanelModel {
         }
     }
 
+    /// Found on disk, so it is always listed and cannot be removed.
+    public func isIndexed(_ bookmark: Bookmark) -> Bool {
+        projects.contains { $0.path == bookmark.path }
+    }
+
     public func remove(_ bookmark: Bookmark) {
-        update { config in
-            config.bookmarks.removeAll { $0.path == bookmark.path }
-            config.hiddenProjects.append(bookmark.path)
-        }
+        guard !isIndexed(bookmark) else { return }
+        update { $0.bookmarks.removeAll { $0.path == bookmark.path } }
     }
 
     private func run(_ action: @Sendable () async throws -> Void) async {

@@ -153,8 +153,19 @@ final class FakeAccounts: AccountSource, Sendable {
 
         model.rename(item.bookmark, to: "Shop")
         #expect(model.groups.first?.folders.map(\.bookmark.name) == ["Shop"])
+        #expect(model.isIndexed(item.bookmark))
         model.remove(item.bookmark)
-        #expect(model.groups.isEmpty)
+        #expect(model.groups.first?.folders.map(\.bookmark.name) == ["Shop"])
+    }
+
+    @Test func folderAddedByHandCanBeRemoved() async {
+        let model = model()
+        model.addBookmark(home.url)
+        await model.refreshAccounts()
+        let added = model.config.bookmarks[0]
+        #expect(model.isIndexed(added) == false)
+        model.remove(added)
+        #expect(model.config.bookmarks.isEmpty)
     }
 
     @Test func addedFolderOpensAtOnce() {

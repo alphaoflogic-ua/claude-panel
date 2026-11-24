@@ -26,7 +26,7 @@ public func discoverProjects(roots: [URL]) -> [Bookmark] {
 }
 
 public func mergedBookmarks(config: PanelConfig, projects: [Bookmark]) -> [Bookmark] {
-    let taken = Set(config.bookmarks.map(\.path) + config.hiddenProjects)
+    let taken = Set(config.bookmarks.map(\.path))
     return config.bookmarks + projects.filter { !taken.contains($0.path) }
 }
 
