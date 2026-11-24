@@ -22,7 +22,8 @@ public final class PanelModel {
     @ObservationIgnored private let configStore: ConfigStore
     @ObservationIgnored private let sessions: SessionStore
     @ObservationIgnored private let transcripts: TranscriptReader
-    @ObservationIgnored private let ghostty: any GhosttyControlling
+    @ObservationIgnored private let processes: any ProcessReading
+    @ObservationIgnored private let host: any TerminalHosting
     @ObservationIgnored private let locator: TabLocator
     private var refs: [AccountRef] = []
     private var mappings: [FolderMapping] = []
@@ -33,11 +34,12 @@ public final class PanelModel {
 
     public init(
         home: URL, configFile: URL, accounts: any AccountSource, processes: any ProcessReading,
-        ghostty: any GhosttyControlling, writer: any TitleWriting
+        ghostty: any GhosttyControlling, writer: any TitleWriting, host: any TerminalHosting
     ) {
         self.home = home
         self.accounts = accounts
-        self.ghostty = ghostty
+        self.processes = processes
+        self.host = host
         configStore = ConfigStore(file: configFile)
         sessions = SessionStore(home: home, processes: processes)
         transcripts = TranscriptReader(home: home)
@@ -101,10 +103,13 @@ public final class PanelModel {
     }
 
     public func select(_ folder: FolderItem) {
+        if host.showTerminal(inFolder: folder.bookmark.path) { return }
         if let running = folder.sessions.first { reveal(running) } else { open(folder.bookmark) }
     }
 
     public func reveal(_ card: Card) {
+        if let tty = processes.facts(pid: card.session.pid)?.tty, host.showTerminal(tty: tty) { return }
+        // The session runs outside this window, in Ghostty.
         Task { await run { [locator] in _ = try await locator.reveal(card.session, title: card.title) } }
     }
 
@@ -115,8 +120,9 @@ public final class PanelModel {
             return
         }
         guard opening.insert(bookmark.id).inserted else { return }
+        actionError = nil
+        host.open(path: bookmark.path)
         Task {
-            await run { [ghostty] in try await ghostty.openClaude(in: bookmark.path) }
             try? await Task.sleep(for: .seconds(1))
             opening.remove(bookmark.id)
         }

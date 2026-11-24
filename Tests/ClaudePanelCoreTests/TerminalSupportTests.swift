@@ -1,0 +1,40 @@
+import Foundation
+import Testing
+@testable import ClaudePanelCore
+
+@Suite struct TerminalSupportTests {
+    @Test func shellEnvironmentIsAnAllowlist() {
+        let env = shellEnvironment(from: [
+            "HOME": "/Users/x", "USER": "x", "SHELL": "/bin/zsh", "PATH": "/weird", "SSH_AUTH_SOCK": "/s",
+            "CLAUDECODE": "1", "CLAUDE_CONFIG_DIR": "/p", "CLAUDE_CODE_MESSAGING_TOKEN": "t", "ANTHROPIC_API_KEY": "k",
+        ])
+        #expect(env["HOME"] == "/Users/x" && env["SSH_AUTH_SOCK"] == "/s")
+        #expect(env["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin")
+        #expect(env["TERM"] == "xterm-256color" && env["COLORTERM"] == "truecolor" && env["LANG"] == "en_US.UTF-8")
+        #expect(env.keys.allSatisfy { !$0.hasPrefix("CLAUDE") && !$0.hasPrefix("ANTHROPIC") })
+    }
+
+    @Test func readsGhosttyLook() throws {
+        let home = try TempHome()
+        try home.write("""
+        # comment
+        font-family = JetBrains Mono
+        font-size = 14
+        theme = Monokai Classic
+        background = #232529
+        """, to: "config")
+        try home.write("palette = 0=#272822\npalette = 15=#fdfff1\nbackground = #000000\nforeground = #fdfff1\n", to: "themes/Monokai Classic")
+        let look = GhosttyLook.load(config: home.url.appending(path: "config"), themes: home.url.appending(path: "themes"))
+        #expect(look.fontFamily == "JetBrains Mono" && look.fontSize == 14)
+        #expect(look.background == RGB(red: 0x23, green: 0x25, blue: 0x29))
+        #expect(look.foreground == RGB(red: 0xFD, green: 0xFF, blue: 0xF1))
+        #expect(look.palette == [0: RGB(red: 0x27, green: 0x28, blue: 0x22), 15: RGB(red: 0xFD, green: 0xFF, blue: 0xF1)])
+    }
+
+    @Test func badLookIsIgnored() throws {
+        let home = try TempHome()
+        try home.write("font-size = big\nbackground = nope\ntheme = ../../etc/passwd\npalette = 99=#000000\n", to: "config")
+        #expect(GhosttyLook.load(config: home.url.appending(path: "config"), themes: home.url) == GhosttyLook())
+        #expect(GhosttyLook.load(config: home.url.appending(path: "none"), themes: home.url) == GhosttyLook())
+    }
+}

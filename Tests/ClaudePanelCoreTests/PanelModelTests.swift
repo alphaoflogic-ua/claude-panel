@@ -13,7 +13,28 @@ final class FakeAccounts: AccountSource, Sendable {
     }
 }
 
+@MainActor final class FakeHost: TerminalHosting {
+    var opened: [String] = []
+    var shownFolders: [String] = []
+    var shownTTYs: [String] = []
+    var folders: Set<String> = []
+    var ttys: Set<String> = []
+
+    func open(path: String) { opened.append(path) }
+    func showTerminal(inFolder path: String) -> Bool {
+        guard folders.contains(path) else { return false }
+        shownFolders.append(path)
+        return true
+    }
+    func showTerminal(tty: String) -> Bool {
+        guard ttys.contains(tty) else { return false }
+        shownTTYs.append(tty)
+        return true
+    }
+}
+
 @MainActor @Suite struct PanelModelTests {
+    let host = FakeHost()
     let home: TempHome
     let accounts = FakeAccounts()
     let screen = FakeScreen(FakeScreen.State(terminals: []))
@@ -27,10 +48,10 @@ final class FakeAccounts: AccountSource, Sendable {
     }
 
     func model() -> PanelModel {
-        let facts = ProcessFacts(startedAt: Date(timeIntervalSince1970: 1_795_536_485), tty: nil)
+        let facts = ProcessFacts(startedAt: Date(timeIntervalSince1970: 1_795_536_485), tty: "/dev/ttys005")
         return PanelModel(
             home: home.url, configFile: home.url.appending(path: "config.json"), accounts: accounts,
-            processes: FakeProcesses(table: [10: facts]), ghostty: screen, writer: screen
+            processes: FakeProcesses(table: [10: facts]), ghostty: screen, writer: screen, host: host
         )
     }
 
@@ -76,8 +97,8 @@ final class FakeAccounts: AccountSource, Sendable {
         let bookmark = Bookmark(id: UUID(), name: "Home", path: home.url.path)
         model.open(bookmark)
         model.open(bookmark)
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(screen.now.opened == [home.url.path])
+        #expect(host.opened == [home.url.path])
+        #expect(screen.now.opened.isEmpty)
     }
 
     @Test func bookmarkShowsTheAccountOfItsFolder() async {
@@ -97,16 +118,35 @@ final class FakeAccounts: AccountSource, Sendable {
         await model.poll()
         let folder = try #require(model.groups.first?.folders.first)
         model.select(folder)
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(screen.now.opened.isEmpty)
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(host.opened.isEmpty)
         #expect(screen.now.activated == 1)
+    }
+
+    @Test func sessionInsideTheWindowIsShownThere() async {
+        host.ttys = ["/dev/ttys005"]
+        let model = model()
+        await model.poll()
+        model.reveal(model.working[0])
+        #expect(host.shownTTYs == ["/dev/ttys005"])
+        #expect(screen.now.lookups == 0 && screen.now.activated == 0)
+    }
+
+    @Test func folderWithAnOpenTerminalIsShownBeforeClaudeRegisters() async throws {
+        host.folders = [home.url.path]
+        let model = model()
+        model.addBookmark(home.url)
+        await model.poll()
+        model.select(try #require(model.groups.first?.folders.first))
+        #expect(host.shownFolders == [home.url.path])
+        #expect(host.opened.isEmpty)
     }
 
     @Test func missingFolderIsReported() {
         let model = model()
         model.open(Bookmark(id: UUID(), name: "Gone", path: home.url.path + "/gone"))
         #expect(model.error == "Folder \"Gone\" no longer exists")
-        #expect(screen.now.opened.isEmpty)
+        #expect(host.opened.isEmpty)
     }
 
     @Test func damagedConfigIsReportedAndKept() throws {

@@ -6,9 +6,10 @@ Approved by the owner on 2026-11-24, including Swift. The account display names 
 
 - One single window. No separate Ghostty window.
 - Left: a vertical panel with quick-access folder paths, grouped by account.
-- Right: the terminal, the rest of the window. The owner wants Ghostty, so try libghostty first; if it cannot be built, SwiftTerm.
+- Right: the terminal, the rest of the window. The owner wants Ghostty, but agreed to try SwiftTerm 1.99.3 first (2026-11-24). Font, colors and theme come from the Ghostty config. libghostty stays an option.
 - Click a folder: show the session already running from it, or start a new one there.
 - cswap picks the account under the hood, through the owner's `claude` function.
+- Sessions inside the window end when the app quits; it asks first. A session running in Ghostty still shows up, and a click brings Ghostty forward.
 
 ## Why
 

@@ -21,7 +21,7 @@ struct PanelView: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minWidth: 260, maxWidth: 360, minHeight: 300)
+        .frame(minWidth: 220, idealWidth: 260, maxWidth: 360, minHeight: 300)
         .toolbar {
             Toggle("Always on top", systemImage: "pin", isOn: model.binding(\.alwaysOnTop))
             Toggle("Show mode", systemImage: "eye.slash", isOn: Binding(
