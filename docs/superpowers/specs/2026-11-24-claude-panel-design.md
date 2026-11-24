@@ -2,6 +2,14 @@
 
 Approved by the owner on 2026-11-24, including Swift. The account display names requirement was added by the owner in the same message.
 
+## Owner's requirement, 2026-11-24 (overrides everything below)
+
+- One single window. No separate Ghostty window.
+- Left: a vertical panel with quick-access folder paths, grouped by account.
+- Right: the terminal, the rest of the window. The owner wants Ghostty, so try libghostty first; if it cannot be built, SwiftTerm.
+- Click a folder: show the session already running from it, or start a new one there.
+- cswap picks the account under the hood, through the owner's `claude` function.
+
 ## Why
 
 With several Claude Code tabs open it is easy to lose track of which session is which and which one waits for an answer. Typing `cd` and relative paths for every new session is annoying.
