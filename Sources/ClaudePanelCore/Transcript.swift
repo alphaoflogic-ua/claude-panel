@@ -12,7 +12,10 @@ public struct TranscriptInfo: Sendable, Equatable {
 
 public func displayName(session: Session, info: TranscriptInfo) -> String {
     if session.nameSource == "user", let name = session.name { return name }
-    return info.title ?? session.name ?? "Session"
+    if let title = info.title { return title }
+    // Until the first prompt Claude names a session after its folder plus a random suffix.
+    if session.nameSource == "derived" { return URL(filePath: session.cwd).lastPathComponent }
+    return session.name ?? "Session"
 }
 
 public actor TranscriptReader {

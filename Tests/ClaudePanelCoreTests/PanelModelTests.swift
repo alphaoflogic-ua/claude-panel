@@ -15,12 +15,15 @@ final class FakeAccounts: AccountSource, Sendable {
 
 @MainActor final class FakeHost: TerminalHosting {
     var opened: [String] = []
+    var resumed: [String] = []
     var shownFolders: [String] = []
     var shownTTYs: [String] = []
     var folders: Set<String> = []
     var ttys: Set<String> = []
+    var selectedTTY: String?
 
     func open(path: String) { opened.append(path) }
+    func resume(sessionId: String, path: String) { resumed.append("\(sessionId) \(path)") }
     func showTerminal(inFolder path: String) -> Bool {
         guard folders.contains(path) else { return false }
         shownFolders.append(path)
@@ -37,7 +40,6 @@ final class FakeAccounts: AccountSource, Sendable {
     let host = FakeHost()
     let home: TempHome
     let accounts = FakeAccounts()
-    let screen = FakeScreen(FakeScreen.State(terminals: []))
 
     init() throws {
         home = try TempHome()
@@ -51,8 +53,20 @@ final class FakeAccounts: AccountSource, Sendable {
         let facts = ProcessFacts(startedAt: Date(timeIntervalSince1970: 1_795_536_485), tty: "/dev/ttys005")
         return PanelModel(
             home: home.url, configFile: home.url.appending(path: "config.json"), accounts: accounts,
-            processes: FakeProcesses(table: [10: facts]), ghostty: screen, writer: screen, host: host
+            processes: FakeProcesses(table: [10: facts]), host: host,
+            trash: { try FileManager.default.removeItem(at: $0) }
         )
+    }
+
+    @Test func cardOfTheSelectedTabIsActive() async {
+        let model = model()
+        await model.poll()
+        let card = model.working[0]
+        #expect(model.isActive(card) == false)
+        host.selectedTTY = "/dev/ttys006"
+        #expect(model.isActive(card) == false)
+        host.selectedTTY = "/dev/ttys005"
+        #expect(model.isActive(card))
     }
 
     @Test func showModeHidesCardsAtOnce() async {
@@ -64,13 +78,21 @@ final class FakeAccounts: AccountSource, Sendable {
         #expect(model.working.map(\.folder) == ["Folder"])
     }
 
-    @Test func showModeHidesDetailsOfAnErrorAlreadyShown() async throws {
-        screen.state.withLock { $0.terminals = [GhosttyTerminal(id: "t", title: "x")] }
+    @Test func showModeHidesUsageAtOnce() async {
         let model = model()
-        model.report(GhosttyError.failed("/Users/x/acme"))
-        #expect(model.error == "Ghostty: /Users/x/acme")
+        model.update { $0.bookmarks = [Bookmark(id: UUID(), name: "Home", path: home.url.path)] }
+        await model.refreshAccounts()
+        #expect(model.groups.map(\.usage) == [.unavailable])
         model.setShowMode(true)
-        #expect(model.error == "Ghostty reported an error")
+        #expect(model.groups.map(\.usage) == [.hidden])
+    }
+
+    @Test func showModeHidesDetailsOfAnErrorAlreadyShown() async throws {
+        let model = model()
+        model.report(NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "/Users/x/acme"]))
+        #expect(model.error == "/Users/x/acme")
+        model.setShowMode(true)
+        #expect(model.error == "Something went wrong")
     }
 
     @Test func accountsErrorClearsOnSuccess() async {
@@ -98,7 +120,6 @@ final class FakeAccounts: AccountSource, Sendable {
         model.open(bookmark)
         model.open(bookmark)
         #expect(host.opened == [home.url.path])
-        #expect(screen.now.opened.isEmpty)
     }
 
     @Test func bookmarkShowsTheAccountOfItsFolder() async {
@@ -108,7 +129,7 @@ final class FakeAccounts: AccountSource, Sendable {
         #expect(model.accountName(for: Bookmark(id: UUID(), name: "Other", path: "/tmp/other")) == "Account 1")
     }
 
-    @Test func folderClickShowsRunningSessionInsteadOfOpening() async throws {
+    @Test func folderWithASessionOutsideTheWindowReportsItInsteadOfOpening() async throws {
         let model = model()
         let path = home.url.path
         try home.write("""
@@ -118,18 +139,23 @@ final class FakeAccounts: AccountSource, Sendable {
         await model.poll()
         let folder = try #require(model.groups.first?.folders.first)
         model.select(folder)
-        try await Task.sleep(for: .milliseconds(1500))
         #expect(host.opened.isEmpty)
-        #expect(screen.now.activated == 1)
+        #expect(model.error == "This session runs outside the panel")
+        host.folders = [path]
+        model.select(folder)
+        #expect(model.error == nil)
     }
 
-    @Test func sessionInsideTheWindowIsShownThere() async {
-        host.ttys = ["/dev/ttys005"]
+    @Test func sessionIsShownOnlyInsideTheWindow() async {
         let model = model()
         await model.poll()
         model.reveal(model.working[0])
+        #expect(host.shownTTYs.isEmpty)
+        #expect(model.error == "This session runs outside the panel")
+        host.ttys = ["/dev/ttys005"]
+        model.reveal(model.working[0])
         #expect(host.shownTTYs == ["/dev/ttys005"])
-        #expect(screen.now.lookups == 0 && screen.now.activated == 0)
+        #expect(model.error == nil)
     }
 
     @Test func folderWithAnOpenTerminalIsShownBeforeClaudeRegisters() async throws {
@@ -187,5 +213,89 @@ final class FakeAccounts: AccountSource, Sendable {
         model.update { $0.alwaysOnTop = true }
         #expect(model.error == "Settings file is damaged; changes will not be saved")
         #expect(try String(contentsOf: file, encoding: .utf8) == "{broken")
+    }
+
+    let dialog = "11111111-1111-4111-8111-111111111111"
+
+    /// Saves a dialog whose folder is the test home.
+    @discardableResult
+    func saveDialog() throws -> URL {
+        let path = home.url.resolvingSymlinksInPath().path
+        return try home.write("""
+        {"type":"user","cwd":"\(path)","message":{"content":"Fix login"}}
+        {"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}
+
+        """, to: ".claude/projects/\(path.replacing(/[^A-Za-z0-9]/, with: "-"))/\(dialog).jsonl")
+    }
+
+    func running(_ id: String, kind: String = "interactive") throws {
+        try home.write("""
+        {"pid":10,"sessionId":"\(id)","cwd":"/tmp/acme","kind":"\(kind)","status":"idle","procStart":"Tue Nov 24 16:08:05 2026"}
+        """, to: ".claude/sessions/10.json")
+    }
+
+    @Test func closedDialogIsListedAndResumedInItsFolder() async throws {
+        try saveDialog()
+        let model = model()
+        await model.poll()
+        let item = try #require(model.history.first)
+        model.resume(item)
+        model.resume(item)
+        #expect(host.resumed == ["\(dialog) \(home.url.resolvingSymlinksInPath().path)"])
+        #expect(host.opened.isEmpty)
+    }
+
+    @Test func runningDialogIsNotInHistory() async throws {
+        try saveDialog()
+        let model = model()
+        await model.poll()
+        #expect(model.history.map(\.id) == [dialog])
+        try running(dialog, kind: "bg")
+        await model.poll()
+        #expect(model.history.isEmpty)
+    }
+
+    @Test func deletedDialogDisappearsAtOnce() async throws {
+        let file = try saveDialog()
+        let model = model()
+        await model.poll()
+        model.delete(try #require(model.history.first))
+        #expect(model.history.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(model.error == nil)
+    }
+
+    @Test func dialogThatStartedRunningIsNotDeleted() async throws {
+        let file = try saveDialog()
+        let model = model()
+        await model.poll()
+        let item = try #require(model.history.first)
+        try running(dialog)
+        model.delete(item)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(model.error == "This dialog is running and cannot be deleted")
+    }
+
+    @Test func dialogThatStartedRunningIsNotResumedTwice() async throws {
+        try saveDialog()
+        let model = model()
+        await model.poll()
+        let item = try #require(model.history.first)
+        try running(dialog)
+        model.resume(item)
+        #expect(host.resumed.isEmpty)
+    }
+
+    @Test func showModeHidesHistoryAtOnce() async throws {
+        try saveDialog()
+        let model = model()
+        await model.poll()
+        model.setShowMode(true)
+        #expect(model.history.isEmpty)
+        await model.poll()
+        #expect(model.history.isEmpty)
+        model.setShowMode(false)
+        await model.poll()
+        #expect(model.history.map(\.id) == [dialog])
     }
 }

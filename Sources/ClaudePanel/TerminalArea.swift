@@ -3,19 +3,40 @@ import SwiftUI
 struct TerminalArea: View {
     let terminals: EmbeddedTerminals
     let hideTitles: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        content.onChange(of: colorScheme, initial: true) {
+            terminals.setColorScheme(colorScheme == .dark ? .dark : .light)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         if let view = terminals.selectedView {
             VStack(spacing: 0) {
                 if terminals.tabs.count > 1 { tabBar }
+                // A branch name can reveal a workplace as much as a path.
+                if !hideTitles, let place = terminals.place { placeBar(place) }
                 TerminalContainer(terminal: view).padding(.horizontal, 10).padding(.vertical, 8)
-                    .background(Color(nsColor: view.nativeBackgroundColor).opacity(terminals.opacity))
+                    .background(Color(nsColor: terminals.background ?? view.nativeBackgroundColor).opacity(terminals.opacity))
             }
             .background(WindowBlur(active: terminals.opacity < 1))
         } else {
             ContentUnavailableView("No session open", systemImage: "terminal", description: Text("Choose a project on the left"))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private func placeBar(_ place: EmbeddedTerminals.Place) -> some View {
+        HStack(spacing: 8) {
+            Label(place.branch, systemImage: "arrow.triangle.branch").fontWeight(.semibold).foregroundStyle(.tint)
+            Text(place.folder).foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+        .lineLimit(1)
+        .padding(.horizontal, 10).padding(.vertical, 4)
+        .background(.bar)
     }
 
     private var tabBar: some View {

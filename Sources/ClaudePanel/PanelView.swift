@@ -10,17 +10,14 @@ struct PanelView: View {
     @State private var expanded: Set<String> = []
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let error = model.error {
-                    Text(error).font(.caption).foregroundStyle(.red)
+        GeometryReader { area in
+            VStack(spacing: 0) {
+                lists
+                if !model.config.showMode {
+                    Divider()
+                    HistoryView(model: model).frame(height: area.size.height / 3)
                 }
-                sessions("Waiting for you", model.waiting, empty: "Nothing is waiting")
-                sessions("Working", model.working, empty: "Nothing is running")
-                bookmarks
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minWidth: 220, idealWidth: 260, maxWidth: 360, minHeight: 300)
         .toolbar {
@@ -44,6 +41,21 @@ struct PanelView: View {
         }
     }
 
+    private var lists: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if let error = model.error {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                sessions("Waiting for you", model.waiting, empty: "Nothing is waiting")
+                sessions("Working", model.working, empty: "Nothing is running")
+                bookmarks
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private func sessions(_ title: String, _ cards: [Card], empty: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             header(title)
@@ -51,7 +63,7 @@ struct PanelView: View {
                 Text(empty).font(.caption).foregroundStyle(.tertiary)
             }
             ForEach(cards) { card in
-                Button { model.reveal(card) } label: { CardView(card: card) }
+                Button { model.reveal(card) } label: { CardView(card: card, isActive: model.isActive(card)) }
                     .buttonStyle(.plain)
             }
         }
@@ -62,6 +74,7 @@ struct PanelView: View {
             ForEach(model.groups) { group in
                 VStack(alignment: .leading, spacing: 4) {
                     groupHeader(group)
+                    UsageView(usage: group.usage).padding(.leading, 14)
                     if expanded.contains(group.id) {
                         ForEach(group.folders) { folder in row(folder).padding(.leading, 14) }
                     }
@@ -126,13 +139,20 @@ struct PanelView: View {
 
 private struct CardView: View {
     let card: Card
+    let isActive: Bool
 
     private var needsAnswer: Bool { card.session.status == .waiting }
+
+    private var fill: AnyShapeStyle {
+        if needsAnswer { return AnyShapeStyle(.orange.opacity(0.18)) }
+        return isActive ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.quaternary.opacity(0.5))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(card.name).fontWeight(.medium).lineLimit(1)
-            Text("\(card.folder) · \(card.account)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(card.account).lineLimit(1)
+            Text(card.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             Text(card.status).font(.caption).foregroundStyle(needsAnswer ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             if let phrase = card.phrase {
                 Text(phrase).font(.caption).lineLimit(2)
@@ -140,8 +160,10 @@ private struct CardView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(needsAnswer ? AnyShapeStyle(.orange.opacity(0.18)) : AnyShapeStyle(.quaternary.opacity(0.5)),
-                    in: .rect(cornerRadius: 8))
+        .background(fill, in: .rect(cornerRadius: 8))
+        .overlay {
+            if isActive { RoundedRectangle(cornerRadius: 8).strokeBorder(.tint, lineWidth: 2) }
+        }
         .contentShape(.rect)
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import ClaudePanelCore
 import Foundation
 import Testing
@@ -28,7 +29,9 @@ import Testing
         #expect(terminals.tabs.count == 1)
 
         let tty = try #require(lines.first { $0.hasPrefix("/dev/tty") })
+        #expect(terminals.selectedTTY == tty)
         terminals.selected = nil
+        #expect(terminals.selectedTTY == nil)
         #expect(terminals.showTerminal(tty: tty))
         #expect(terminals.selected == terminals.tabs[0].id)
         #expect(terminals.showTerminal(tty: "/dev/ttys9999") == false)
@@ -45,6 +48,69 @@ import Testing
         terminals.open(path: folder.path)
         try await wait { terminals.tabs.isEmpty }
         #expect(terminals.tabs.isEmpty && terminals.selected == nil)
+    }
+
+    @Test func resumeTypesTheDialogId() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let out = folder.appending(path: "out")
+        let terminals = EmbeddedTerminals(command: "print -r -- > out")
+        terminals.resume(sessionId: "11111111-1111-4111-8111-111111111111", path: folder.path)
+        try await wait { (try? String(contentsOf: out, encoding: .utf8))?.contains("1111") == true }
+        #expect(try String(contentsOf: out, encoding: .utf8) == "--resume 11111111-1111-4111-8111-111111111111\n")
+        terminals.closeAll()
+        try await wait { terminals.tabs.isEmpty }
+    }
+
+    @Test func openAndNewTabsFollowTheColorScheme() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var look = GhosttyLook()
+        look.opacity = 0.9
+        look.dark.background = RGB(red: 0x23, green: 0x25, blue: 0x29)
+        look.dark.foreground = RGB(red: 0xBC, green: 0xBD, blue: 0xC0)
+        look.light.background = RGB(red: 0xFA, green: 0xF4, blue: 0xF2)
+        look.light.foreground = RGB(red: 0x29, green: 0x24, blue: 0x2A)
+        let terminals = EmbeddedTerminals(command: "true", look: look)
+        func colors(_ index: Int) -> [NSColor] {
+            let view = terminals.tabs[index].view
+            return [view.nativeBackgroundColor, view.nativeForegroundColor]
+        }
+        let dark = [NSColor(look.dark.background!).withAlphaComponent(0.9), NSColor(look.dark.foreground!)]
+        let light = [NSColor(look.light.background!).withAlphaComponent(0.9), NSColor(look.light.foreground!)]
+
+        terminals.open(path: folder.path)
+        #expect(colors(0) == dark && terminals.background == dark[0])
+        terminals.setColorScheme(.light)
+        #expect(colors(0) == light && terminals.background == light[0])
+        terminals.openShell()
+        #expect(colors(1) == light)
+        terminals.setColorScheme(.dark)
+        #expect(colors(0) == dark && colors(1) == dark)
+        try await Task.sleep(for: .seconds(1))
+        terminals.closeAll()
+        try await wait { terminals.tabs.isEmpty }
+    }
+
+    @Test func runningProgramsAreToldTheColorScheme() async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func report(_ name: String) -> String? { try? String(contentsOf: folder.appending(path: name), encoding: .utf8) }
+        let terminals = EmbeddedTerminals(
+            command: #"printf '\e[?2031h\e[?996n'; for n in 1 2; do read -rsk 9 r; print -rn -- "${r[2,-1]}" > $n; done"#
+        )
+        terminals.open(path: folder.path)
+        try await wait { report("1")?.isEmpty == false }
+        #expect(report("1") == "[?997;1n")
+        terminals.setColorScheme(.light)
+        try await wait { report("2")?.isEmpty == false }
+        #expect(report("2") == "[?997;2n")
+        try FileManager.default.removeItem(at: folder.appending(path: "1"))
+        terminals.open(path: folder.path)
+        try await wait { report("1")?.isEmpty == false }
+        #expect(report("1") == "[?997;2n")
+        terminals.closeAll()
+        try await wait { terminals.tabs.isEmpty }
     }
 
     @Test func plainShellTabsAndSwitching() async throws {

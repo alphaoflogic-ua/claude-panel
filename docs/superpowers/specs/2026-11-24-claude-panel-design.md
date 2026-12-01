@@ -7,9 +7,13 @@ Approved by the owner on 2026-11-24, including Swift. The account display names 
 - One single window. No separate Ghostty window.
 - Left: a vertical panel with quick-access folder paths, grouped by account.
 - Right: the terminal, the rest of the window. The owner wants Ghostty, but agreed to try SwiftTerm 1.99.3 first (2026-11-24). Font, colors and theme come from the Ghostty config. libghostty stays an option.
+- Light and dark (2026-11-25): the terminal follows the macOS appearance, open tabs included. Dark uses the Ghostty config as is. Light uses the `light:` theme from the config or, without one, Ghostty's `Monokai Pro Light`; `background`, `foreground` and `palette` set in the config itself apply only to dark.
 - Click a folder: show the session already running from it, or start a new one there.
 - cswap picks the account under the hood, through the owner's `claude` function.
-- Sessions inside the window end when the app quits; it asks first. A session running in Ghostty still shows up, and a click brings Ghostty forward.
+- Sessions inside the window end when the app quits; it asks first. A session running outside the window still shows up; a click on it says that it runs outside the panel.
+- Ghostty is no longer used for sessions (2026-11-25): the code that focused and opened Ghostty tabs was removed. Only its config and theme files are still read. The parts below about Ghostty tabs and AppleScript are history.
+- History (2026-11-24): a block at the bottom of the left panel, a third of its height, with its own scroll and search. It lists every saved dialog that is not running, straight from `~/.claude/projects`; the panel keeps no copy and no hidden list. A click types `claude --resume <id>`. A visible button on each row deletes the dialog after a confirmation: the transcript and its own folder go to the macOS Trash, the project's `memory` stays. Hidden in show mode.
+- Usage limits (approved 2026-11-25): under each account's name, also when the group is collapsed, the 5-hour and 7-day limits: used percent, bar, time to the reset. Orange from 80%, red from 95%. The tooltip has exact reset times, limits of single models and when it was measured. Numbers come from the `cswap list --json` call the panel already makes, with no extra requests and no token access. When cswap has no recent numbers, its last known ones are dimmed; with none, "usage unavailable". After a reset the old percent is replaced by a dash. Accounts without folders are listed too. Show mode hides usage and accounts without folders. Approaches: a separate block or a toolbar menu would repeat the account names or need a click, so the group header was picked.
 
 ## Why
 

@@ -6,6 +6,7 @@ public struct AccountRef: Sendable, Equatable {
     public let active: Bool
     /// Hash of the account, stable across `cswap swap`. Never the email itself.
     public let identity: String
+    public var usage: AccountUsage?
 }
 
 /// For the settings window only. Never store, log or pass to the main window.
@@ -55,7 +56,9 @@ public struct CswapAccounts: AccountSource {
             let key = account.email + "|" + (account.organizationUuid ?? "")
             let identity = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
             return AccountDetails(
-                ref: AccountRef(number: account.number, active: account.active ?? false, identity: identity),
+                ref: AccountRef(
+                    number: account.number, active: account.active ?? false, identity: identity, usage: account.usage.account
+                ),
                 email: account.email, organizationName: account.organizationName
             )
         }
@@ -82,6 +85,21 @@ public struct CswapAccounts: AccountSource {
         let organizationName: String?
         let organizationUuid: String?
         let active: Bool?
+        let usage: CswapUsage
+
+        private enum CodingKeys: CodingKey {
+            case number, email, organizationName, organizationUuid, active
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            number = try values.decode(Int.self, forKey: .number)
+            email = try values.decode(String.self, forKey: .email)
+            organizationName = try values.decodeIfPresent(String.self, forKey: .organizationName)
+            organizationUuid = try values.decodeIfPresent(String.self, forKey: .organizationUuid)
+            active = try values.decodeIfPresent(Bool.self, forKey: .active)
+            usage = try CswapUsage(from: decoder)
+        }
     }
 }
 

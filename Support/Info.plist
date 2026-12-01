@@ -12,6 +12,6 @@
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Voice input for Claude Code running in this window.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Voice input for Claude Code running in this window.</string>
-  <key>NSAppleEventsUsageDescription</key><string>Opens and focuses Claude Code tabs in Ghostty.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Lets programs running in this window control other apps.</string>
 </dict>
 </plist>

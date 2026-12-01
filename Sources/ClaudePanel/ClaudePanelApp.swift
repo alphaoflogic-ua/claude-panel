@@ -20,10 +20,6 @@ struct ClaudePanelApp: App {
             configFile: URL.applicationSupportDirectory.appending(path: "claude-panel/config.json"),
             accounts: CswapAccounts(home: home),
             processes: SystemProcessReader(),
-            ghostty: Ghostty(isRunning: {
-                !NSRunningApplication.runningApplications(withBundleIdentifier: Ghostty.bundleIdentifier).isEmpty
-            }),
-            writer: TTYTitleWriter(),
             host: terminals
         ))
         AppDelegate.terminals = terminals

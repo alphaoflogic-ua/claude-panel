@@ -79,7 +79,8 @@ import Testing
         let empty = TranscriptInfo(title: nil, lastPhrase: nil)
         #expect(displayName(session: makeSession(name: "mine", nameSource: "user"), info: titled) == "mine")
         #expect(displayName(session: makeSession(name: "x-7f", nameSource: "derived"), info: titled) == "Fix login")
-        #expect(displayName(session: makeSession(name: "x-7f", nameSource: "derived"), info: empty) == "x-7f")
+        #expect(displayName(session: makeSession(cwd: "/w/my-app", name: "my-app-7f", nameSource: "derived"), info: empty) == "my-app")
+        #expect(displayName(session: makeSession(name: "x-7f"), info: empty) == "x-7f")
         #expect(displayName(session: makeSession(), info: empty) == "Session")
     }
 }

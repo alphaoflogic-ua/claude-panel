@@ -12,8 +12,17 @@ final class EmbeddedTerminals: TerminalHosting {
         var title: String
     }
 
+    /// Where the program in front of the selected tab works.
+    struct Place: Equatable {
+        let branch: String
+        let folder: String
+    }
+
     private(set) var tabs: [Tab] = []
-    var selected: UUID?
+    var selected: UUID? {
+        didSet { refreshPlace() }
+    }
+    private(set) var place: Place?
 
     @ObservationIgnored private let command: String
     @ObservationIgnored private let look: GhosttyLook
@@ -23,9 +32,30 @@ final class EmbeddedTerminals: TerminalHosting {
         self.command = command
         self.look = look
         opacity = look.opacity
+        Task { [weak self] in
+            while !Task.isCancelled {
+                self?.refreshPlace()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
     }
 
     let opacity: Double
+    private(set) var colorScheme = TerminalColorScheme.dark
+
+    var background: NSColor? {
+        colors.background.map { NSColor($0).withAlphaComponent(opacity) }
+    }
+
+    private var colors: TerminalColors {
+        colorScheme == .dark ? look.dark : look.light
+    }
+
+    func setColorScheme(_ scheme: TerminalColorScheme) {
+        guard scheme != colorScheme else { return }
+        colorScheme = scheme
+        tabs.forEach { paint($0.view) }
+    }
 
     var selectedView: PanelTerminalView? {
         tabs.first { $0.id == selected }?.view
@@ -34,6 +64,10 @@ final class EmbeddedTerminals: TerminalHosting {
     /// Types the command into a login shell, so the owner's own `claude` function picks the account.
     func open(path: String) {
         start(path: path).send(txt: command + "\r")
+    }
+
+    func resume(sessionId: String, path: String) {
+        start(path: path).send(txt: "\(command) --resume \(sessionId)\r")
     }
 
     /// A plain shell in the folder of the current tab, like Cmd+T in Ghostty.
@@ -63,17 +97,40 @@ final class EmbeddedTerminals: TerminalHosting {
         return view
     }
 
+    var selectedTTY: String? {
+        tabs.first { $0.id == selected }.flatMap(tty)
+    }
+
     func showTerminal(inFolder path: String) -> Bool {
         show { $0.path == path }
     }
 
     func showTerminal(tty: String) -> Bool {
-        show { processes.facts(pid: $0.view.process.shellPid)?.tty == tty }
+        show { self.tty($0) == tty }
     }
 
     /// Hangs up like a closed terminal: an interactive zsh ignores SIGTERM.
     func closeAll() {
         tabs.forEach(hangUp)
+    }
+
+    private func refreshPlace() {
+        let next = tabs.first { $0.id == selected }.flatMap { tab -> Place? in
+            let folder = directory(of: tab)
+            return gitBranch(in: folder).map { Place(branch: $0, folder: URL(filePath: folder).lastPathComponent) }
+        }
+        if next != place { place = next }
+    }
+
+    /// The foreground job's folder follows `cd` in the shell and a program that changes its own folder.
+    private func directory(of tab: Tab) -> String {
+        guard let process = tab.view.process else { return tab.path }
+        let foreground = process.childfd >= 0 ? tcgetpgrp(process.childfd) : -1
+        return [foreground, process.shellPid].filter { $0 > 0 }.lazy.compactMap(processes.currentDirectory).first ?? tab.path
+    }
+
+    private func tty(_ tab: Tab) -> String? {
+        processes.facts(pid: tab.view.process.shellPid)?.tty
     }
 
     private func hangUp(_ tab: Tab) {
@@ -97,13 +154,18 @@ final class EmbeddedTerminals: TerminalHosting {
         let size = look.fontSize ?? 13
         view.font = look.fontFamily.flatMap { NSFont(name: $0, size: size) ?? NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size) }
             ?? .monospacedSystemFont(ofSize: size, weight: .regular)
-        if let color = look.background { view.nativeBackgroundColor = NSColor(color) }
-        if let color = look.foreground { view.nativeForegroundColor = NSColor(color) }
+        paint(view)
+    }
+
+    private func paint(_ view: PanelTerminalView) {
+        if let color = colors.background { view.nativeBackgroundColor = NSColor(color) }
+        if let color = colors.foreground { view.nativeForegroundColor = NSColor(color) }
         if look.opacity < 1 { view.backgroundOpacity = look.opacity }
-        let palette = (0..<16).compactMap { look.palette[$0] }
+        let palette = (0..<16).compactMap { colors.palette[$0] }
         if palette.count == 16 {
             view.installColors(palette.map { Color(red: UInt16($0.red) * 257, green: UInt16($0.green) * 257, blue: UInt16($0.blue) * 257) })
         }
+        view.updateColorScheme(colorScheme)
     }
 }
 

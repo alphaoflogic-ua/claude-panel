@@ -34,11 +34,7 @@ import Testing
     }
 
     @Test func errorTexts() {
-        #expect(errorText(GhosttyError.notRunning, showMode: false) == "Ghostty is not running")
-        #expect(errorText(GhosttyError.notPermitted, showMode: true)
-            == "Allow Claude Panel to control Ghostty in System Settings > Privacy & Security > Automation")
-        #expect(errorText(GhosttyError.failed("/Users/x/acme"), showMode: false) == "Ghostty: /Users/x/acme")
-        #expect(errorText(GhosttyError.failed("/Users/x/acme"), showMode: true) == "Ghostty reported an error")
+        #expect(errorText(PanelError.runsElsewhere, showMode: true) == "This session runs outside the panel")
         #expect(errorText(AccountsError.listFailed, showMode: false) == "Could not read accounts from cswap")
         #expect(errorText(POSIXError(.EIO), showMode: true) == "Something went wrong")
     }

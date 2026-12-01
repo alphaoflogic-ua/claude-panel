@@ -6,6 +6,7 @@ public final class PanelModel {
     public private(set) var waiting: [Card] = []
     public private(set) var working: [Card] = []
     public private(set) var groups: [FolderGroup] = []
+    public private(set) var history: [HistoryItem] = []
     public var error: String? {
         (configError ?? actionError ?? accountsError).map { errorText($0, showMode: config.showMode) }
     }
@@ -22,9 +23,10 @@ public final class PanelModel {
     @ObservationIgnored private let configStore: ConfigStore
     @ObservationIgnored private let sessions: SessionStore
     @ObservationIgnored private let transcripts: TranscriptReader
+    @ObservationIgnored private let dialogs: HistoryReader
+    @ObservationIgnored private let trash: (URL) throws -> Void
     @ObservationIgnored private let processes: any ProcessReading
     @ObservationIgnored private let host: any TerminalHosting
-    @ObservationIgnored private let locator: TabLocator
     private var refs: [AccountRef] = []
     private var mappings: [FolderMapping] = []
     private var projects: [Bookmark] = []
@@ -35,16 +37,18 @@ public final class PanelModel {
 
     public init(
         home: URL, configFile: URL, accounts: any AccountSource, processes: any ProcessReading,
-        ghostty: any GhosttyControlling, writer: any TitleWriting, host: any TerminalHosting
+        host: any TerminalHosting,
+        trash: @escaping (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     ) {
         self.home = home
         self.accounts = accounts
         self.processes = processes
         self.host = host
+        self.trash = trash
+        dialogs = HistoryReader(home: home)
         configStore = ConfigStore(file: configFile)
         sessions = SessionStore(home: home, processes: processes)
         transcripts = TranscriptReader(home: home)
-        locator = TabLocator(ghostty: ghostty, processes: processes, writer: writer)
         do {
             config = try configStore.load()
         } catch {
@@ -106,28 +110,62 @@ public final class PanelModel {
     }
 
     public func select(_ folder: FolderItem) {
-        if host.showTerminal(inFolder: folder.bookmark.path) { return }
+        if host.showTerminal(inFolder: folder.bookmark.path) {
+            actionError = nil
+            return
+        }
         if let running = folder.sessions.first { reveal(running) } else { open(folder.bookmark) }
     }
 
+    /// The card belongs to the tab shown on the right.
+    public func isActive(_ card: Card) -> Bool {
+        guard let tty = host.selectedTTY else { return false }
+        return processes.facts(pid: card.session.pid)?.tty == tty
+    }
+
     public func reveal(_ card: Card) {
-        if let tty = processes.facts(pid: card.session.pid)?.tty, host.showTerminal(tty: tty) { return }
-        // The session runs outside this window, in Ghostty.
-        Task { await run { [locator] in _ = try await locator.reveal(card.session, title: card.title) } }
+        if let tty = processes.facts(pid: card.session.pid)?.tty, host.showTerminal(tty: tty) {
+            actionError = nil
+        } else {
+            actionError = PanelError.runsElsewhere
+        }
     }
 
     public func open(_ bookmark: Bookmark) {
+        launch(bookmark.id, name: bookmark.name, path: bookmark.path) { host.open(path: bookmark.path) }
+    }
+
+    public func resume(_ item: HistoryItem) {
+        // The list is up to two seconds old, and two processes must not write one dialog.
+        guard item.canOpen, let id = UUID(uuidString: item.id), let path = item.folder,
+              !sessions.runningIds().contains(item.id)
+        else { return }
+        launch(id, name: URL(filePath: path).lastPathComponent, path: path) { host.resume(sessionId: item.id, path: path) }
+    }
+
+    public func delete(_ item: HistoryItem) {
+        do {
+            guard !sessions.runningIds().contains(item.id) else { throw PanelError.dialogRunning }
+            try moveToTrash(item, trash: trash)
+            history.removeAll { $0.id == item.id }
+            actionError = nil
+        } catch {
+            report(error)
+        }
+    }
+
+    private func launch(_ id: UUID, name: String, path: String, start: () -> Void) {
         var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: bookmark.path, isDirectory: &isFolder), isFolder.boolValue else {
-            actionError = PanelError.folderMissing(bookmark.name)
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
+            actionError = PanelError.folderMissing(name)
             return
         }
-        guard opening.insert(bookmark.id).inserted else { return }
+        guard opening.insert(id).inserted else { return }
         actionError = nil
-        host.open(path: bookmark.path)
+        start()
         Task {
             try? await Task.sleep(for: .seconds(1))
-            opening.remove(bookmark.id)
+            opening.remove(id)
         }
     }
 
@@ -166,15 +204,6 @@ public final class PanelModel {
         update { $0.bookmarks.removeAll { $0.path == bookmark.path } }
     }
 
-    private func run(_ action: @Sendable () async throws -> Void) async {
-        do {
-            try await action()
-            actionError = nil
-        } catch {
-            report(error)
-        }
-    }
-
     func report(_ error: any Error) {
         actionError = error
     }
@@ -188,9 +217,20 @@ public final class PanelModel {
         }
         snapshot = list.map { ($0, infos[$0.id] ?? TranscriptInfo(title: nil, lastPhrase: nil)) }
         rebuild()
+        await refreshHistory()
+    }
+
+    private func refreshHistory() async {
+        guard !config.showMode else { return }
+        let store = sessions
+        let running = await Task.detached { store.runningIds() }.value
+        let next = await dialogs.items(excluding: running)
+        // Titles can reveal as much as session names, and show mode may have been turned on meanwhile.
+        if !config.showMode, next != history { history = next }
     }
 
     private func rebuild() {
+        if config.showMode, !history.isEmpty { history = [] }
         let cards = snapshot.map {
             makeCard(session: $0.session, info: $0.info, refs: refs, config: config, home: home.path)
         }

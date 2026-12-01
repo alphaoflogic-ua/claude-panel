@@ -29,6 +29,15 @@ public struct SystemProcessReader: ProcessReading {
         return ProcessFacts(startedAt: Date(timeIntervalSince1970: seconds), tty: ttyPath(info.kp_eproc.e_tdev))
     }
 
+    /// Works only for the owner's own processes.
+    public func currentDirectory(pid: Int32) -> String? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        let path = withUnsafeBytes(of: info.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return path.isEmpty ? nil : path
+    }
+
     private func ttyPath(_ device: dev_t) -> String? {
         guard device != -1 else { return nil }
         var buffer = [CChar](repeating: 0, count: 64)
