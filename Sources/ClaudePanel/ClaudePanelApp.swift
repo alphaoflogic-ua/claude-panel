@@ -7,6 +7,7 @@ struct ClaudePanelApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model: PanelModel
     @State private var terminals: EmbeddedTerminals
+    @State private var keepAwake = KeepAwake()
 
     init() {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -28,7 +29,7 @@ struct ClaudePanelApp: App {
     var body: some Scene {
         Window("Claude", id: "panel") {
             HSplitView {
-                PanelView(model: model)
+                PanelView(model: model, keepAwake: keepAwake)
                 TerminalArea(terminals: terminals, hideTitles: model.config.showMode).frame(minWidth: 400).layoutPriority(1)
             }
         }

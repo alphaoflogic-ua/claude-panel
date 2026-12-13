@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PanelView: View {
     let model: PanelModel
+    @Bindable var keepAwake: KeepAwake
     @State private var pickingFolder = false
     @State private var renaming: Bookmark?
     @State private var newName = ""
@@ -22,6 +23,7 @@ struct PanelView: View {
         .frame(minWidth: 220, idealWidth: 260, maxWidth: 360, minHeight: 300)
         .toolbar {
             Toggle("Always on top", systemImage: "pin", isOn: model.binding(\.alwaysOnTop))
+            caffeinateButton
             Toggle("Show mode", systemImage: "eye.slash", isOn: Binding(
                 get: { model.config.showMode }, set: { model.setShowMode($0) }
             ))
@@ -39,6 +41,21 @@ struct PanelView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await model.refreshAccountsIfStale() }
         }
+    }
+
+    /// The system toggle look barely changes when on, and the state is the whole point.
+    private var caffeinateButton: some View {
+        Button { keepAwake.isOn.toggle() } label: {
+            Text("Caffeinate")
+                .fontWeight(keepAwake.isOn ? .semibold : .regular)
+                .foregroundStyle(keepAwake.isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+                .padding(.horizontal, 10).padding(.vertical, 3)
+                .background(keepAwake.isOn ? AnyShapeStyle(.orange) : AnyShapeStyle(.clear), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .help(keepAwake.isOn ? "The Mac does not sleep while idle" : "Keep the Mac from sleeping while idle")
+        .accessibilityAddTraits(keepAwake.isOn ? .isSelected : [])
     }
 
     private var lists: some View {
