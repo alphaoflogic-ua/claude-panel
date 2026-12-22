@@ -6,8 +6,6 @@ Date: 2026-12-13. Research: `docs/research/2026-12-13-voice-input.md`. Reviewed 
 
 The owner talks to the Claude Code session in the panel the way they would talk to a person: they speak, the panel notices when they have finished and submits the phrase, Claude's reply is spoken while Claude is still writing it, and talking over the voice stops it. No push-to-talk. The owner already dictates daily with Claude Code's `/voice` (hold Space); that stays. What is missing is the conversation loop around it.
 
-The owner already runs this loop for another product (`~/projects/stu/tutor-cloud/assistant-voice`, Python and Pipecat with Soniox). This is the same loop in the panel, with Claude Code in the panel's terminal at the other end. Its hard-won rules (echo, phrase ends, stream handling) are ported, not rediscovered.
-
 ## Goals
 
 - One button turns voice mode on and off.
@@ -46,8 +44,8 @@ The owner already runs this loop for another product (`~/projects/stu/tutor-clou
 
 ## Approaches
 
-1. **In the panel, Swift, Soniox over WebSocket (chosen).** One `AVAudioEngine` with voice processing cancels echo because the voice plays through the same engine; one process. Costs a port of the parts of `assistant-voice` that matter.
-2. **`assistant-voice` as a local Python sidecar.** Most logic reused, but Pipecat's local audio has no echo cancellation, a second runtime to keep alive, and its protocol is tutor-cloud's, so a new bridge anyway.
+1. **In the panel, Swift, Soniox over WebSocket (chosen).** One `AVAudioEngine` with voice processing cancels echo because the voice plays through the same engine; one process.
+2. **A local Python sidecar (Pipecat).** Pipecat's local audio has no echo cancellation, it is a second runtime to keep alive, and it needs a bridge to the panel.
 3. **Fully on-device.** No streaming Russian recognizer on device, one compact Russian system voice, Russian turn detection unmeasured. Later.
 
 The owner chose Soniox from the panel.
@@ -104,7 +102,7 @@ The Settings window has Install and Remove buttons. Install parses the file in m
 
 - `wss://stt-rt.soniox.com/transcribe-websocket`, key in the handshake via the WebSocket protocols list (`soniox-api-key`, key), not in a header (`Authorization` is reserved in URLSession) and not only in the start message (refused from 2027-01-15). Model `stt-rt-v6`, `language_hints` ru and en, endpoint detection on, `enable_agent_text_input` on. Context: coding words and the tab's folder name.
 - `{"type":"keepalive"}` whenever audio pauses (engine restart, sleep), since 20 s without a message ends the stream. The stream is rotated at a phrase boundary before 300 minutes. A dropped connection opens a new stream; the phrase in flight is lost and the bar says so. Closing sends the empty frame and reads until `finished`.
-- **Phrase end.** `<end>` (or `<fin>` after a finalize) ends a segment; the leading space of the next segment is stripped. If pending tokens get no update for the endpoint bound plus 0.5 s, the panel sends `finalize` itself. A phrase that is only one or two words, or only a stop word, or spoken while a permission is pending, is finalized after a 0.5 s pause (`short_reply.py`). Endpoint delay and sensitivity start from `assistant-voice`'s values and are tuned by use.
+- **Phrase end.** `<end>` (or `<fin>` after a finalize) ends a segment; the leading space of the next segment is stripped. If pending tokens get no update for the endpoint bound plus 0.5 s, the panel sends `finalize` itself. A phrase that is only one or two words, or only a stop word, or spoken while a permission is pending, is finalized after a 0.5 s pause. Endpoint delay and sensitivity are tuned by use.
 - **Submitting.** On the end of a segment the text is pasted (shown in the bar as pending). Enter is sent only after a hold of about 1.2 s with no new words; words in the hold are pasted as a continuation. During the hold "отмена" or Esc in the tab drops the pending phrase. Before pasting: newlines are removed and a leading `!`, `/`, `#` or `@` is stripped. Before Enter: the guards below are checked again, then `\r` goes about 30 ms after the paste.
 - **While Claude is busy** phrases are not typed: they wait in the panel's own queue, shown in the bar, and are sent after `Stop`. "стоп" drops that queue. (Claude Code's own queue would send them right after an Esc.)
 
@@ -124,10 +122,10 @@ When a guard fails the phrase is dropped and the bar says why; a spoken notice i
 - **Speakable text** from each `MessageDisplay` delta: fenced code blocks dropped (state carried across batches of a message), tables and lines that are mostly code, paths or URLs dropped, Markdown marks stripped, split into sentences; `final: true` flushes the message.
 - Every message of the selected tab is spoken while voice is on, typed prompts included. A message already streaming when voice turns on or the tab is selected is not joined midway. Switching tabs silences the old tab.
 
-### Echo and barge-in (ported from `assistant-voice`)
+### Echo and barge-in
 
 - Each sentence's text goes to the recognizer as `agent_text` about 0.7 s before it plays; on a barge-in the part already played is sent with `end_of_segment: true`.
-- A phrase of three or more words that shares at least 80% of its words with a line spoken in the last 6 s is echo and dropped (`turns.is_echo`). Words in the 1.5 s after a line has played back are treated as possibly that line (`heard_back`).
+- A phrase of three or more words that shares at least 80% of its words with a line spoken in the last 6 s is echo and dropped. Words in the 1.5 s after a line has played back are treated as possibly that line.
 - **Barge-in** is a stop word or two or more recognized words that are not echo. It stops playback (`playerNode.stop()`, then `play()`), cancels open TTS streams and drops late audio by `stream_id`. Words heard while speaking that do not become a barge-in are finalized and dropped, not carried into the next phrase.
 
 ### Stop word
@@ -171,7 +169,7 @@ Unit tests in `ClaudePanelCore`: hook event decoding and session binding, conver
 
 ## Left to the builder
 
-- Soniox wire details: from Soniox's docs and Pipecat's `services/soniox/stt.py`, `tts.py`; `assistant-voice` for the rules named above.
+- Soniox wire details: from Soniox's docs and Pipecat's `services/soniox/stt.py`, `tts.py`.
 - Whether running sessions reload hooks after install; how to encode Esc under kitty flags in SwiftTerm.
 - Exact filtering and sentence splitting rules; endpoint tuning.
 - Tone or sound cues, if wanted once tried.

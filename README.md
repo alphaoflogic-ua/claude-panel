@@ -87,6 +87,10 @@ swift test
 
 `ClaudePanelCore` holds the logic and `ClaudePanel` the windows. The terminal is [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm).
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 <sub>A personal project, not affiliated with Anthropic.</sub>

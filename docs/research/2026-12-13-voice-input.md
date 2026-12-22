@@ -85,16 +85,7 @@ VoiceInk source read (clone); the others [read] through product pages and README
 
 ## Real-time conversation (second round)
 
-The owner already dictates with `/voice` and wants a hands-free loop instead: no button, the panel hears the end of a phrase and submits it, Claude's text is spoken while it streams, and talking over it stops the voice. Five more agents on 2026-12-13, plus a read of the owner's `tutor-cloud` repo.
-
-### Prior art in tutor-cloud
-
-`../stu/tutor-cloud/assistant-voice` (Python, Pipecat) already runs this loop for the tutor [read, local]:
-
-- Soniox `stt-rt-v6` with context words, Soniox `tts-rt-v2` (voice `Emma`); Silero VAD, Smart Turn v3, or Soniox endpoint detection (`TURN_END=soniox`); a one- or two-word reply ends at 0.5 s (`pipeline/short_reply.py`).
-- Barge-in (`pipeline/barge_in.py`), mic gate (`pipeline/mic_gate.py`), a ready tone.
-- Speaks a sentence at a time, the first line at its first clause, the text before a tool call as soon as the tool is called (`agent_bridge/sentences.py`, `turns.py`); `verbalize/` turns Russian, Ukrainian and English text into speakable form.
-- Its research (`docs/voice-vendors-research.md`): fast streaming STT gives a final segment in about 250 ms (Soniox about $0.002/min); fast cloud TTS about 100-200 ms to first audio; the model's first word about 1 s; Pipecat's own sentence aggregation adds 200-300 ms per sentence.
+The owner already dictates with `/voice` and wants a hands-free loop instead: no button, the panel hears the end of a phrase and submits it, Claude's text is spoken while it streams, and talking over it stops the voice. Five more agents on 2026-12-13.
 
 ### Getting Claude's text while it works
 
@@ -118,20 +109,20 @@ The owner already dictates with `/voice` and wants a hands-free loop instead: no
 - TTSKit (in argmax-oss-swift, SDK MIT; Qwen3-TTS 0.6B Apache-2.0, about 1 GB, macOS 15+): `language: .russian`, plays while generating; first-audio time on this Mac not measured. [read]
 - sherpa-onnx (Apache-2.0, Swift API) with Piper `ru_RU` voices (irina, ruslan, denis, dmitri); per-voice license to check. [read]
 - Silero Russian v5 models are CC-BY-NC. Kokoro has no Russian. [read]
-- Cloud: ElevenLabs Flash v2.5 about 100 ms median without network, Russian, $0.04 per 1K characters. OpenAI `gpt-4o-mini-tts` shuts down 2027-01-06. Soniox `tts-rt-v2` is what tutor-cloud uses. [read]
+- Cloud: ElevenLabs Flash v2.5 about 100 ms median without network, Russian, $0.04 per 1K characters. OpenAI `gpt-4o-mini-tts` shuts down 2027-01-06. Soniox `tts-rt-v2` is another option. [read]
 
 ### Echo and barge-in
 
 - `AVAudioEngine` voice processing: `inputNode.setVoiceProcessingEnabled(true)` turns it on for input and output together; toggled only while stopped; formats must match. It removes what the device plays, so TTS has to go through the same engine (`AVAudioPlayerNode`, e.g. fed by `AVSpeechSynthesizer.write(_:toBufferCallback:)` or decoded cloud audio). [read, SDK `AVAudioIONode.h`]
 - It ducks all other audio, including a second stream in the same app; `voiceProcessingOtherAudioDuckingConfiguration` (macOS 14+) tunes it. AirPods mic with MacBook speakers failed to start with -10875 in a forum report; AirPods sample-rate change reported. [read] https://developer.apple.com/forums/thread/829753, /810129, /770232; https://developer.apple.com/videos/play/wwdc2023/10235/
-- Pipecat's local audio transport has no echo cancellation; tutor-cloud gates the mic instead (inference from the code read).
+- Pipecat's local audio transport has no echo cancellation. [read]
 - Barge-in practice: stop playback at once and drop queued audio; keep in context only what was heard; require minimum speech or words; LiveKit resumes after a false interruption ("mm-hm"). [read] LiveKit turns docs, Pipecat interruptions docs, OpenAI realtime conversations guide.
 
 ### Architectures
 
 - Anthropic offers no realtime or speech-to-speech API. [read] https://platform.claude.com/docs/en/build-with-claude/overview
 - Open-source loops either start `claude` themselves (gamechat: `claude -p` with permissions skipped; duck_talk: Agent SDK) or work through an MCP tool the model must keep calling (VoiceMode, no barge-in). None fits the rule that sessions are the owner's own `claude` typed in the panel's shell. [read, code]
-- What fits: the panel types the phrase into the pty and reads the reply from hooks, as tutor-cloud's voice does with its cloud.
+- What fits: the panel types the phrase into the pty and reads the reply from hooks.
 
 ## Not found or not verified
 
