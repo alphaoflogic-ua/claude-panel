@@ -38,7 +38,7 @@ The owner talks to the Claude Code session in the panel the way they would talk 
 
 - Sessions stay the owner's own `claude`, typed in the tab's login shell (`claude` is the owner's function, which runs `cswap run`, which execs `claude` with the environment passed through). The panel talks to them only through the pty (typing) and hooks (reading).
 - **Claude Code 2.1.340 or later** (installed: 2.1.332). It brings the `Interrupt` hook (2.1.335), pasted digits no longer picking options (2.1.337), typed text at a permission prompt going to the message box (2.1.339), and fixes for paste and local hooks (2.1.332-2.1.340). The panel shows a warning when the running version is older and voice-in is refused.
-- macOS 15+ target on macOS 27, Swift 6, SwiftTerm 1.99.3, not sandboxed, hardened runtime off. `NSMicrophoneUsageDescription` is in `Support/Info.plist`; no entitlement is needed.
+- macOS 15+ target on macOS 27, Swift 6, SwiftTerm 1.99.5, not sandboxed, hardened runtime off. `NSMicrophoneUsageDescription` is in `Support/Info.plist`; no entitlement is needed.
 - Ad-hoc signing (`scripts/bundle.sh`) makes every rebuild a new app to TCC, so macOS asks for the microphone again after each rebuild (designated requirement is a cdhash). This already affects `/voice` in the panel.
 - Account emails and organization names never appear in the main window; cswap profile paths contain emails and are never shown or logged.
 
@@ -125,7 +125,7 @@ When a guard fails the phrase is dropped and the bar says why; a spoken notice i
 ### Echo and barge-in
 
 - Each sentence's text goes to the recognizer as `agent_text` about 0.7 s before it plays; on a barge-in the part already played is sent with `end_of_segment: true`.
-- A phrase of three or more words that shares at least 80% of its words with a line spoken in the last 6 s is echo and dropped. Words in the 1.5 s after a line has played back are treated as possibly that line.
+- A phrase that repeats most of a line spoken a moment ago is echo and dropped. Words heard right after a line has played back are treated as possibly that line. Thresholds are tuned by use.
 - **Barge-in** is a stop word or two or more recognized words that are not echo. It stops playback (`playerNode.stop()`, then `play()`), cancels open TTS streams and drops late audio by `stream_id`. Words heard while speaking that do not become a barge-in are finalized and dropped, not carried into the next phrase.
 
 ### Stop word

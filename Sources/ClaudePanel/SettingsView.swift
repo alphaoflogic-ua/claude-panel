@@ -11,7 +11,10 @@ struct SettingsView: View {
             if let failure {
                 Text(failure).foregroundStyle(.red)
             }
-            ForEach(details, id: \.ref.identity) { account in
+            if model.config.showMode {
+                Text("Accounts are hidden in show mode").foregroundStyle(.secondary)
+            }
+            ForEach(model.config.showMode ? [] : details, id: \.ref.identity) { account in
                 VStack(alignment: .leading, spacing: 6) {
                     Text([account.email, account.organizationName].compactMap(\.self).joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)

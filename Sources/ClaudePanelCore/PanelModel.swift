@@ -85,15 +85,15 @@ public final class PanelModel {
         do {
             refs = try await accounts.refs()
             mappings = try await accounts.mappings()
-            let roots = mappings.map { URL(filePath: $0.path) } + [home.appending(path: "projects")]
-            projects = await Task.detached { discoverProjects(roots: roots) }.value
             accountsError = nil
-            rebuild()
-            return true
         } catch {
             accountsError = error
-            return false
         }
+        let succeeded = accountsError == nil
+        let roots = mappings.map { URL(filePath: $0.path) } + [home.appending(path: "projects")]
+        projects = await Task.detached { discoverProjects(roots: roots) }.value
+        rebuild()
+        return succeeded
     }
 
     public func update(_ change: (inout PanelConfig) -> Void) {
@@ -246,6 +246,12 @@ public final class PanelModel {
     }
 
     public func setShowMode(_ on: Bool) {
+        guard canSave else {
+            // A damaged settings file must not keep names on a shared screen.
+            config.showMode = on
+            rebuild()
+            return
+        }
         update { $0.showMode = on }
     }
 }

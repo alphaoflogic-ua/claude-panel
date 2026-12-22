@@ -45,6 +45,7 @@ public func errorText(_ error: any Error, showMode: Bool) -> String {
     switch error {
     case AccountsError.listFailed: "Could not read accounts from cswap"
     case PanelError.settingsDamaged: "Settings file is damaged; changes will not be saved"
+    case PanelError.folderMissing where showMode: "This folder no longer exists"
     case PanelError.folderMissing(let name): "Folder \"\(name)\" no longer exists"
     case PanelError.dialogRunning: "This dialog is running and cannot be deleted"
     case PanelError.runsElsewhere: "This session runs outside the panel"

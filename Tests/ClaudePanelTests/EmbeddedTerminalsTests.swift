@@ -113,6 +113,25 @@ import Testing
         try await wait { terminals.tabs.isEmpty }
     }
 
+    @Test(arguments: [#"\e]52;c;?\a"#, #"\e G\e]52;c;?\a"#]) func outputCannotReadTheClipboard(query: String) async throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let out = folder.appending(path: "out")
+        // The device attributes asked for last show that the terminal does answer.
+        let terminals = EmbeddedTerminals(
+            command: #"sleep 1; printf '\#(query)\e F\e[c'; sleep 1; r=; while read -rs -t 1 -k 1 c; do r+=$c; done; print -rn -- "$r" > out"#
+        )
+        terminals.open(path: folder.path)
+        try await wait { (try? String(contentsOf: out, encoding: .isoLatin1))?.isEmpty == false }
+        let reply = try String(contentsOf: out, encoding: .isoLatin1)
+        // Not `#expect` on the reply itself: a failure would print the clipboard.
+        let answered = reply.contains("[?"), leaked = reply.contains("]52;") || reply.contains("\u{9d}52;")
+        #expect(answered)
+        #expect(!leaked)
+        terminals.closeAll()
+        try await wait { terminals.tabs.isEmpty }
+    }
+
     @Test func plainShellTabsAndSwitching() async throws {
         let folder = try folder()
         defer { try? FileManager.default.removeItem(at: folder) }

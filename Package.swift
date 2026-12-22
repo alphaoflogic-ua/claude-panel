@@ -5,7 +5,7 @@ let package = Package(
     name: "ClaudePanel",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.3"),
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.99.5"),
     ],
     targets: [
         .target(name: "ClaudePanelCore"),

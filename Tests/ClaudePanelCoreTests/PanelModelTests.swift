@@ -95,6 +95,30 @@ final class FakeAccounts: AccountSource, Sendable {
         #expect(model.error == "Something went wrong")
     }
 
+    @Test func projectsAreListedWithoutCswap() async throws {
+        try home.write("", to: "projects/shop/file")
+        accounts.fails.withLock { $0 = true }
+        let model = model()
+        await model.refreshAccounts()
+        #expect(model.groups.flatMap(\.folders).map(\.bookmark.name) == ["shop"])
+    }
+
+    @Test func showModeHidesTheNameOfAMissingFolder() {
+        let model = model()
+        model.open(Bookmark(id: UUID(), name: "Acme", path: "/nowhere/acme"))
+        #expect(model.error?.contains("Acme") == true)
+        model.setShowMode(true)
+        #expect(model.error == "This folder no longer exists")
+    }
+
+    @Test func showModeWorksWithDamagedSettings() async throws {
+        try home.write("{", to: "config.json")
+        let model = model()
+        await model.poll()
+        model.setShowMode(true)
+        #expect(model.working.map(\.name) == ["Session"])
+    }
+
     @Test func accountsErrorClearsOnSuccess() async {
         let model = model()
         accounts.fails.withLock { $0 = true }

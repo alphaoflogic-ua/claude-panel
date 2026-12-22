@@ -149,7 +149,8 @@ final class EmbeddedTerminals: TerminalHosting {
     }
 
     private func style(_ view: PanelTerminalView) {
-        view.copyOnSelect = look.copyOnSelect
+        view.copyOnSelect = look.copyOnSelect ? .clipboard : .off
+        view.forbidClipboardReading()
         view.changeScrollback(10_000)
         let size = look.fontSize ?? 13
         view.font = look.fontFamily.flatMap { NSFont(name: $0, size: size) ?? NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size) }
@@ -187,10 +188,9 @@ extension NSColor {
 }
 
 final class PanelTerminalView: LocalProcessTerminalView {
-    var copyOnSelect = false
+    private lazy var clipboardGuard = ClipboardGuard(view: self)
 
-    override func mouseUp(with event: NSEvent) {
-        super.mouseUp(with: event)
-        if copyOnSelect, selectionActive { copy(self) }
+    func forbidClipboardReading() {
+        terminalDelegate = clipboardGuard
     }
 }

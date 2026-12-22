@@ -4,4 +4,4 @@ build/
 DerivedData/
 xcuserdata/
 *.xcuserstate
-.claude/settings.local.json
+.claude/

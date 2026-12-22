@@ -39,7 +39,7 @@ struct ClaudePanelApp: App {
                 Button("New Shell Tab") { terminals.openShell() }.keyboardShortcut("t")
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Close Tab") { terminals.selected.map(terminals.close) }
+                Button("Close Tab") { closeTabOrWindow() }
                     .keyboardShortcut("w").disabled(terminals.selected == nil)
             }
             CommandMenu("Tabs") {
@@ -53,6 +53,15 @@ struct ClaudePanelApp: App {
 
         Settings {
             SettingsView(model: model)
+        }
+    }
+
+    /// Cmd+W in the settings window must not end a session behind it.
+    private func closeTabOrWindow() {
+        if let window = NSApp.keyWindow, window !== terminals.selectedView?.window {
+            window.performClose(nil)
+        } else {
+            terminals.selected.map(terminals.close)
         }
     }
 }
